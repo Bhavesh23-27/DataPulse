@@ -227,7 +227,7 @@ function WorkspacePages({ page, user }) {
                         ) : (
                             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
                                 <thead><tr>{(page === "sources" ? ["Name","Type","Endpoint","Status",""] :
-                                    page === "alerts" ? ["Alert","Metric","Condition","Dataset","Status",""] :
+                                    page === "alerts" ? ["Alert","Metric","Condition","Dataset","Triggers","Last triggered","Status",""] :
                                     page === "reports" ? ["Report","Dataset","Format","Frequency","Last generated",""] :
                                     page === "users" ? ["Name","Email","Role","Created",""] :
                                     ["When","User","Action","Entity","Details"]).map(h => <th key={h} style={{ padding: "11px 9px", color: "#7b8495", borderBottom: "1px solid #edf0f4", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
@@ -237,7 +237,7 @@ function WorkspacePages({ page, user }) {
                                         <td style={{ padding: 10 }}><button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/sources", "source")}><Trash2 size={14} /></button></td>
                                     </>}
                                     {page === "alerts" && <>
-                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.metric}</td><td style={{ padding: 10 }}>{item.operator} {item.threshold}</td><td style={{ padding: 10 }}>{item.dataset_name || "All datasets"}</td>
+                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.metric}</td><td style={{ padding: 10 }}>{item.operator} {item.threshold}</td><td style={{ padding: 10 }}>{item.dataset_name || "All datasets"}</td><td style={{ padding: 10 }}>{item.trigger_count || 0}</td><td style={{ padding: 10, whiteSpace: "nowrap" }}>{item.last_triggered_at ? new Date(item.last_triggered_at).toLocaleString() : "Never"}</td>
                                         <td style={{ padding: 10 }}><button style={{ ...dangerStyle, borderColor: item.enabled ? "#bce6cc" : "#dce1e9", background: item.enabled ? "#f1fbf5" : "#f7f8fb", color: item.enabled ? "#187344" : "#667085" }} onClick={() => toggleAlert(item)}>{item.enabled ? "Enabled" : "Paused"}</button></td>
                                         <td style={{ padding: 10 }}><button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/alerts", "alert")}><Trash2 size={14} /></button></td>
                                     </>}
