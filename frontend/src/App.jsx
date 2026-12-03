@@ -1246,6 +1246,14 @@ function App() {
                                 </button>
                             </div>
 
+                            {!dashboardData && !loading && (
+                                <div className="dashboard-card" style={{ marginBottom: 20 }}>
+                                    <h4 style={{ marginTop: 0 }}>Your workspace is ready</h4>
+                                    <p style={{ color: "#7b8495", fontSize: 13 }}>Create your first dataset, add its columns, then import a CSV or JSON file to populate your dashboard.</p>
+                                    <button type="button" className="primary-button" onClick={openCreateDatasetModal}>Create your first dataset</button>
+                                </div>
+                            )}
+
                             <div className="stats-grid">
                                 <div className="stat-card">
                                     <div className="stat-icon">
