@@ -30,7 +30,7 @@ async function getDatasetColumns(datasetId, organizationId) {
 }
 
 function convertValue(value, dataType) {
-    if (value === undefined || value === null || value === "") {
+    if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) {
         return null;
     }
 
@@ -71,7 +71,7 @@ function convertValue(value, dataType) {
 
             const date = new Date(`${value}T00:00:00Z`);
 
-            if (Number.isNaN(date.getTime())) {
+            if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
                 throw new Error(`Invalid date value: ${value}`);
             }
 
@@ -121,10 +121,9 @@ function validateAndTransformRows(rows, columns) {
         for (const column of columns) {
             const value = row[column.name];
 
-            if (
-                (value === undefined || value === "") &&
-                !column.nullable
-            ) {
+            const emptyValue = value === undefined || value === null ||
+                (typeof value === "string" && value.trim() === "");
+            if (emptyValue && !column.nullable) {
                 rowErrors.push(
                     `Missing required value for column: ${column.name}`
                 );
@@ -132,7 +131,7 @@ function validateAndTransformRows(rows, columns) {
                 continue;
             }
 
-            if (value === undefined || value === "") {
+            if (emptyValue) {
                 transformedRow[column.name] = null;
                 continue;
             }
