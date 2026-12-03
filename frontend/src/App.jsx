@@ -2090,17 +2090,15 @@ function App() {
                                                                     "20px"
                                                             }}
                                                         >
-                                                            <button
-                                                                type="button"
-                                                                className="secondary-button"
-                                                                onClick={() =>
-                                                                    openEditDatasetModal(
-                                                                        dataset
-                                                                    )
-                                                                }
-                                                            >
-                                                                Edit
-                                                            </button>
+{user.role !== "viewer" && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="secondary-button"
+                                                                    onClick={() => openEditDatasetModal(dataset)}
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                            )}
 
                                                             {user.role !== "viewer" && (
                                                                 <button
