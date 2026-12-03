@@ -42,11 +42,13 @@ import {
 
 import "./App.css";
 import WorkspacePages from "./WorkspacePages.jsx";
+import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
 function App() {
     const [user, setUser] = useState(getStoredUser());
 
     const [activePage, setActivePage] = useState("dashboard");
+    const [columnsDataset, setColumnsDataset] = useState(null);
 
     const [dashboardData, setDashboardData] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -340,6 +342,11 @@ function App() {
                 : refreshedDatasets.datasets || [];
 
             setDatasets(datasetList);
+
+            if (result.dataset?.id) {
+                const dashboard = await getDatasetDashboard(result.dataset.id);
+                setDashboardData(dashboard);
+            }
 
             setTimeout(() => {
                 setShowCreateDatasetModal(false);
@@ -2077,7 +2084,7 @@ function App() {
                                                                 display:
                                                                     "grid",
                                                                 gridTemplateColumns:
-                                                                    "1fr 1fr",
+                                                                    user.role === "viewer" ? "1fr 1fr" : "1fr 1fr 1fr",
                                                                 gap: "10px",
                                                                 marginTop:
                                                                     "20px"
@@ -2094,6 +2101,16 @@ function App() {
                                                             >
                                                                 Edit
                                                             </button>
+
+                                                            {user.role !== "viewer" && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="secondary-button"
+                                                                    onClick={() => setColumnsDataset(dataset)}
+                                                                >
+                                                                    Manage Columns
+                                                                </button>
+                                                            )}
 
                                                             <button
                                                                 type="button"
@@ -3695,6 +3712,13 @@ function App() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {columnsDataset && (
+                <DatasetColumnsManager
+                    dataset={columnsDataset}
+                    onClose={() => setColumnsDataset(null)}
+                />
             )}
         </>
     );
