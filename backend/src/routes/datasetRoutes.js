@@ -10,6 +10,7 @@ const {
 
 const { authenticateToken } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
+const { auditAction } = require("../middleware/auditMiddleware");
 
 const router = express.Router();
 
@@ -18,6 +19,7 @@ router.use(authenticateToken);
 router.post(
     "/",
     authorizeRoles("admin", "analyst"),
+    auditAction("created", "dataset"),
     createDataset
 );
 
@@ -36,12 +38,14 @@ router.get(
 router.put(
     "/:id",
     authorizeRoles("admin", "analyst"),
+    auditAction("updated", "dataset"),
     updateDataset
 );
 
 router.delete(
     "/:id",
     authorizeRoles("admin", "analyst"),
+    auditAction("deleted", "dataset"),
     deleteDataset
 );
 
