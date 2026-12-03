@@ -118,6 +118,12 @@ async function createAlert(req, res) {
         if (dataset_id) {
             const owned = await pool.query("SELECT id FROM datasets WHERE id = $1 AND organization_id = $2", [dataset_id, req.user.organizationId]);
             if (!owned.rowCount) return res.status(404).json({ error: "Dataset not found in your workspace." });
+            const metricColumn = await pool.query(
+                "SELECT data_type FROM dataset_columns WHERE dataset_id = $1 AND name = $2",
+                [dataset_id, metric.trim()]
+            );
+            if (!metricColumn.rowCount) return res.status(400).json({ error: "Metric must match a column in the selected dataset." });
+            if (metricColumn.rows[0].data_type !== "number") return res.status(400).json({ error: "Alert metrics must use a number column." });
         }
         const result = await pool.query(
             `INSERT INTO alerts (organization_id, created_by, dataset_id, name, metric, operator, threshold)
