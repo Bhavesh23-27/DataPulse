@@ -81,7 +81,8 @@ async function importData(req, res) {
     } catch (error) {
         console.error("Data import failed:", error.message);
 
-        return res.status(error.status || 400).json({
+        const isInputError = error.name === "CsvError" || error instanceof SyntaxError || /JSON data|Each JSON item|Invalid record/i.test(error.message || "");
+        return res.status(isInputError ? 400 : 500).json({
             error: error.message || "Unable to import file."
         });
     }
