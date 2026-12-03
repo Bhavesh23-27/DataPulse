@@ -40,6 +40,7 @@ import {
 } from "./api";
 
 import "./App.css";
+import WorkspacePages from "./WorkspacePages.jsx";
 
 function App() {
     const [user, setUser] = useState(getStoredUser());
@@ -1073,11 +1074,29 @@ function App() {
 
                         <button
                             type="button"
-                            className="nav-item"
+                            className={`nav-item ${activePage === "sources" ? "active" : ""}`}
+                            onClick={() => navigateTo("sources")}
                         >
                             <FileSpreadsheet size={19} />
-
                             <span>Data Sources</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`nav-item ${activePage === "alerts" ? "active" : ""}`}
+                            onClick={() => navigateTo("alerts")}
+                        >
+                            <AlertCircle size={19} />
+                            <span>Alerts</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`nav-item ${activePage === "reports" ? "active" : ""}`}
+                            onClick={() => navigateTo("reports")}
+                        >
+                            <FileUp size={19} />
+                            <span>Reports</span>
                         </button>
 
                         <p className="nav-section-title">
@@ -1086,19 +1105,28 @@ function App() {
 
                         <button
                             type="button"
-                            className="nav-item"
+                            className={`nav-item ${activePage === "users" ? "active" : ""}`}
+                            onClick={() => navigateTo("users")}
                         >
                             <Users size={19} />
-
                             <span>Users</span>
                         </button>
 
                         <button
                             type="button"
-                            className="nav-item"
+                            className={`nav-item ${activePage === "audit" ? "active" : ""}`}
+                            onClick={() => navigateTo("audit")}
+                        >
+                            <Activity size={19} />
+                            <span>Audit Logs</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`nav-item ${activePage === "settings" ? "active" : ""}`}
+                            onClick={() => navigateTo("settings")}
                         >
                             <Settings size={19} />
-
                             <span>Settings</span>
                         </button>
                     </nav>
@@ -1123,19 +1151,31 @@ function App() {
                         <div>
                             <p className="breadcrumb">
                                 Workspace /{" "}
-                                {activePage === "dashboard"
-                                    ? "Dashboard"
-                                    : activePage === "datasets"
-                                    ? "Datasets"
-                                    : "Analytics"}
+                                {({
+                                    dashboard: "Dashboard",
+                                    datasets: "Datasets",
+                                    analytics: "Analytics",
+                                    sources: "Data Sources",
+                                    alerts: "Alerts",
+                                    reports: "Reports",
+                                    users: "Users",
+                                    audit: "Audit Logs",
+                                    settings: "Settings"
+                                })[activePage] || "Workspace"}
                             </p>
 
                             <h2>
-                                {activePage === "dashboard"
-                                    ? "Dashboard"
-                                    : activePage === "datasets"
-                                    ? "Datasets"
-                                    : "Analytics"}
+                                {({
+                                    dashboard: "Dashboard",
+                                    datasets: "Datasets",
+                                    analytics: "Analytics",
+                                    sources: "Data Sources",
+                                    alerts: "Alerts",
+                                    reports: "Reports",
+                                    users: "Users",
+                                    audit: "Audit Logs",
+                                    settings: "Settings"
+                                })[activePage] || "Workspace"}
                             </h2>
                         </div>
 
@@ -2052,6 +2092,10 @@ function App() {
                                     </>
                                 )}
                         </section>
+                    )}
+
+                    {["sources", "alerts", "reports", "users", "audit", "settings"].includes(activePage) && (
+                        <WorkspacePages page={activePage} user={user} />
                     )}
 
                     {/* =========================
