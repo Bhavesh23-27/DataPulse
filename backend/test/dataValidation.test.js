@@ -6,6 +6,7 @@ const {
     convertValue,
     validateAndTransformRows
 } = require("../src/services/csvImportService");
+const { matches } = require("../src/services/alertService");
 
 test("parses CSV headers and quoted values", () => {
     assert.deepEqual(parseCsv('name,amount\n"North, region",120\n'), [
@@ -58,4 +59,13 @@ test("reports missing non-nullable values", () => {
     ]);
     assert.equal(result.errors.length, 1);
     assert.match(result.errors[0].errors[0], /required/);
+});
+
+test("evaluates numeric alert operators safely", () => {
+    assert.equal(matches(12, ">", 10), true);
+    assert.equal(matches(10, ">=", 10), true);
+    assert.equal(matches(9, "<", 10), true);
+    assert.equal(matches(10, "=", 10), true);
+    assert.equal(matches("not numeric", ">", 10), false);
+    assert.equal(matches(null, ">", 0), false);
 });
