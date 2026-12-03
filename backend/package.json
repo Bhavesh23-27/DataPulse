@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "echo \"Error: no test specified\""
+    "test": "node --test",
+    "check": "node --check src/server.js && node --check src/controllers/workspaceController.js && node --check src/services/csvImportService.js"
   },
   "keywords": [],
   "author": "",
