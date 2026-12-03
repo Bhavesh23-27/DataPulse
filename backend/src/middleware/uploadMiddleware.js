@@ -14,7 +14,9 @@ const upload = multer({
         if (allowedTypes.includes(file.mimetype)) {
             cb(null, true);
         } else {
-            cb(new Error("Only CSV and JSON files are allowed"));
+            const error = new Error("Only CSV and JSON files are allowed");
+            error.status = 400;
+            cb(error);
         }
     }
 });
