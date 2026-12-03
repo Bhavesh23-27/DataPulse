@@ -18,6 +18,9 @@ async function importData(req, res) {
         }
 
         const fileName = req.file.originalname.toLowerCase();
+        if (!fileName.endsWith(".csv") && !fileName.endsWith(".json")) {
+            return res.status(400).json({ error: "Only CSV and JSON files are supported." });
+        }
         const fileContent = req.file.buffer.toString("utf-8");
 
         let rows;
@@ -36,6 +39,9 @@ async function importData(req, res) {
             datasetId,
             organizationId
         );
+        if (columns.length === 0) {
+            return res.status(400).json({ error: "Create dataset columns before importing data." });
+        }
 
         const validationResult = validateAndTransformRows(
             rows,
@@ -68,8 +74,8 @@ async function importData(req, res) {
     } catch (error) {
         console.error("Data import failed:", error.message);
 
-        return res.status(400).json({
-            error: error.message
+        return res.status(error.status || 400).json({
+            error: error.message || "Unable to import file."
         });
     }
 }
