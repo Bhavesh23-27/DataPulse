@@ -125,8 +125,18 @@ function App() {
                 setLoading(true);
                 setError("");
 
-                const data = await getDatasetDashboard(1);
+                const datasetResponse = await getDatasets();
+                const availableDatasets = Array.isArray(datasetResponse)
+                    ? datasetResponse
+                    : datasetResponse.datasets || [];
 
+                if (availableDatasets.length === 0) {
+                    setDashboardData(null);
+                    setError("No datasets yet. Create a dataset to start exploring your data.");
+                    return;
+                }
+
+                const data = await getDatasetDashboard(availableDatasets[0].id);
                 setDashboardData(data);
             } catch (err) {
                 console.error("Dashboard API error:", err);
