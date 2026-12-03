@@ -70,8 +70,15 @@ async function listAlerts(req, res) {
     try {
         const result = await pool.query(
             `SELECT a.id, a.name, a.metric, a.operator, a.threshold, a.enabled, a.dataset_id,
-                    a.created_at, d.name AS dataset_name
-             FROM alerts a LEFT JOIN datasets d ON d.id = a.dataset_id
+                    a.created_at, d.name AS dataset_name,
+                    COALESCE(events.trigger_count, 0)::int AS trigger_count,
+                    events.last_triggered_at
+             FROM alerts a
+             LEFT JOIN datasets d ON d.id = a.dataset_id
+             LEFT JOIN LATERAL (
+                 SELECT COUNT(*) AS trigger_count, MAX(created_at) AS last_triggered_at
+                 FROM alert_events WHERE alert_id = a.id
+             ) events ON TRUE
              WHERE a.organization_id = $1 ORDER BY a.created_at DESC`,
             [req.user.organizationId]
         );
