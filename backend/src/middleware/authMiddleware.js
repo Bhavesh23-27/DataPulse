@@ -15,7 +15,7 @@ function authenticateToken(req, res, next) {
     if (!token) return res.status(401).json({ error: "Authentication token required" });
 
     try {
-        req.user = jwt.verify(token, secret);
+        req.user = jwt.verify(token, secret, { issuer: "datapulse", audience: "datapulse-client" });
         if (!req.user.userId || !req.user.organizationId || !req.user.role) {
             return res.status(401).json({ error: "Invalid authentication token" });
         }
