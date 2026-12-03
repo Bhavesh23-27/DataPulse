@@ -82,6 +82,26 @@ async function listAlerts(req, res) {
     }
 }
 
+async function listAlertEvents(req, res) {
+    try {
+        const owned = await pool.query(
+            "SELECT id FROM alerts WHERE id = $1 AND organization_id = $2",
+            [req.params.id, req.user.organizationId]
+        );
+        if (!owned.rowCount) return res.status(404).json({ error: "Alert not found." });
+        const result = await pool.query(
+            `SELECT id, dataset_id, matched_count, observed_value, details, created_at
+             FROM alert_events WHERE alert_id = $1 AND organization_id = $2
+             ORDER BY created_at DESC LIMIT 100`,
+            [req.params.id, req.user.organizationId]
+        );
+        return res.json(result.rows);
+    } catch (error) {
+        console.error("List alert events failed:", error.message);
+        return res.status(500).json({ error: "Unable to load alert history." });
+    }
+}
+
 async function createAlert(req, res) {
     try {
         const { name, metric, operator, threshold, dataset_id } = req.body;
@@ -259,7 +279,7 @@ async function listUsers(req, res) {
 
 module.exports = {
     listSources, createSource, deleteSource,
-    listAlerts, createAlert, updateAlert, deleteAlert,
+    listAlerts, listAlertEvents, createAlert, updateAlert, deleteAlert,
     listReports, createReport, generateReport, deleteReport,
     listAuditLogs, listUsers
 };
