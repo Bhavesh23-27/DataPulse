@@ -3,7 +3,7 @@ const { authenticateToken } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
 const {
     listSources, createSource, deleteSource,
-    listAlerts, createAlert, updateAlert, deleteAlert,
+    listAlerts, listAlertEvents, createAlert, updateAlert, deleteAlert,
     listReports, createReport, generateReport, deleteReport,
     listAuditLogs, listUsers
 } = require("../controllers/workspaceController");
@@ -16,6 +16,7 @@ router.post("/sources", authorizeRoles("admin", "analyst"), createSource);
 router.delete("/sources/:id", authorizeRoles("admin", "analyst"), deleteSource);
 
 router.get("/alerts", listAlerts);
+router.get("/alerts/:id/events", listAlertEvents);
 router.post("/alerts", authorizeRoles("admin", "analyst"), createAlert);
 router.patch("/alerts/:id", authorizeRoles("admin", "analyst"), updateAlert);
 router.delete("/alerts/:id", authorizeRoles("admin", "analyst"), deleteAlert);
