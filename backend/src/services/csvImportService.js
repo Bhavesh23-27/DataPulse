@@ -197,6 +197,8 @@ async function insertRecords(
 
     try {
         await client.query("BEGIN");
+        // Serialize imports per dataset so concurrent uploads cannot reuse row numbers.
+        await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [datasetId]);
 
         const existingRecordsResult = await client.query(
             `SELECT COALESCE(MAX(row_number), 0) AS max_row_number
@@ -228,6 +230,7 @@ async function insertRecords(
             nextRowNumber++;
         }
 
+        await client.query("UPDATE datasets SET status = 'ready' WHERE id = $1", [datasetId]);
         await client.query("COMMIT");
 
         return insertedRecords;
