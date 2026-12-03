@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS data_sources (
     source_type VARCHAR(30) NOT NULL CHECK (source_type IN ('postgresql', 'mysql', 'rest_api', 'csv', 'json', 'other')),
     endpoint TEXT,
     description TEXT,
-    status VARCHAR(20) NOT NULL DEFAULT 'connected' CHECK (status IN ('connected', 'disconnected', 'error')),
+    status VARCHAR(20) NOT NULL DEFAULT 'disconnected' CHECK (status IN ('connected', 'disconnected', 'error')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
