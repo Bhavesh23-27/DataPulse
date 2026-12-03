@@ -3,7 +3,8 @@ const pool = require("../db");
 async function getOrganizations(req, res) {
     try {
         const result = await pool.query(
-            "SELECT id, name, created_at FROM organizations ORDER BY id"
+            "SELECT id, name, created_at FROM organizations WHERE id = $1 ORDER BY id",
+            [req.user.organizationId]
         );
 
         res.json(result.rows);

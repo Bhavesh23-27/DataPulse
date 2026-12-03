@@ -6,9 +6,10 @@ async function createDataset(req, res) {
         const organizationId = req.user.organizationId;
         const createdBy = req.user.userId;
 
-        if (!name || !source_type) {
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        if (!trimmedName || trimmedName.length > 150 || !["csv", "json", "api"].includes(source_type)) {
             return res.status(400).json({
-                error: "Name and source_type are required"
+                error: "A dataset name (up to 150 characters) and valid source_type (csv, json or api) are required"
             });
         }
 
@@ -21,8 +22,8 @@ async function createDataset(req, res) {
             [
                 organizationId,
                 createdBy,
-                name,
-                description || null,
+                trimmedName,
+                description ? String(description).trim() : null,
                 source_type,
                 "pending"
             ]
@@ -146,10 +147,12 @@ async function updateDataset(req, res) {
         const organizationId = req.user.organizationId;
 
         const { name, description, source_type, status } = req.body;
-
-        if (!name || !source_type || !status) {
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        if (!trimmedName || trimmedName.length > 150 ||
+            !["csv", "json", "api"].includes(source_type) ||
+            !["pending", "processing", "ready", "failed"].includes(status)) {
             return res.status(400).json({
-                error: "Name, source_type and status are required"
+                error: "Valid name, source_type and status are required"
             });
         }
 
@@ -164,8 +167,8 @@ async function updateDataset(req, res) {
              RETURNING id, organization_id, created_by, name,
                        description, source_type, status, created_at`,
             [
-                name,
-                description || null,
+                trimmedName,
+                description ? String(description).trim() : null,
                 source_type,
                 status,
                 datasetId,

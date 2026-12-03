@@ -5,6 +5,7 @@ const {
     getDatasetColumns,
     insertRecords
 } = require("../services/csvImportService");
+const { evaluateDatasetAlerts } = require("../services/alertService");
 
 async function importData(req, res) {
     try {
@@ -18,6 +19,9 @@ async function importData(req, res) {
         }
 
         const fileName = req.file.originalname.toLowerCase();
+        if (!fileName.endsWith(".csv") && !fileName.endsWith(".json")) {
+            return res.status(400).json({ error: "Only CSV and JSON files are supported." });
+        }
         const fileContent = req.file.buffer.toString("utf-8");
 
         let rows;
@@ -36,6 +40,9 @@ async function importData(req, res) {
             datasetId,
             organizationId
         );
+        if (columns.length === 0) {
+            return res.status(400).json({ error: "Create dataset columns before importing data." });
+        }
 
         const validationResult = validateAndTransformRows(
             rows,
@@ -59,17 +66,24 @@ async function importData(req, res) {
             datasetId,
             validationResult.transformedRows
         );
+        const triggeredAlerts = await evaluateDatasetAlerts(
+            organizationId,
+            datasetId,
+            insertedRecords
+        );
 
         return res.status(201).json({
             message: "File imported successfully",
             imported_count: insertedRecords.length,
+            triggered_alerts: triggeredAlerts,
             records: insertedRecords
         });
     } catch (error) {
         console.error("Data import failed:", error.message);
 
-        return res.status(400).json({
-            error: error.message
+        const isInputError = error.name === "CsvError" || error instanceof SyntaxError || /JSON data|Each JSON item|Invalid record/i.test(error.message || "");
+        return res.status(isInputError ? 400 : 500).json({
+            error: error.message || "Unable to import file."
         });
     }
 }

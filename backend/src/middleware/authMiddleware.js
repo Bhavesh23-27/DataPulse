@@ -1,29 +1,28 @@
 const jwt = require("jsonwebtoken");
 
 function authenticateToken(req, res, next) {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({
-            error: "Authentication token required"
-        });
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        return res.status(503).json({ error: "Authentication is not configured on this server." });
     }
 
-    const token = authHeader.split(" ")[1];
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Authentication token required" });
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token) return res.status(401).json({ error: "Authentication token required" });
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-        req.user = decoded;
-
-        next();
+        req.user = jwt.verify(token, secret, { issuer: "datapulse", audience: "datapulse-client" });
+        if (!req.user.userId || !req.user.organizationId || !req.user.role) {
+            return res.status(401).json({ error: "Invalid authentication token" });
+        }
+        return next();
     } catch (error) {
-        return res.status(401).json({
-            error: "Invalid or expired token"
-        });
+        return res.status(401).json({ error: "Invalid or expired token" });
     }
 }
 
-module.exports = {
-    authenticateToken
-};
+module.exports = { authenticateToken };

@@ -12,7 +12,8 @@ import {
     X,
     FileUp,
     CheckCircle2,
-    AlertCircle
+    AlertCircle,
+    Activity
 } from "lucide-react";
 
 import {
@@ -40,11 +41,14 @@ import {
 } from "./api";
 
 import "./App.css";
+import WorkspacePages from "./WorkspacePages.jsx";
+import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
 function App() {
     const [user, setUser] = useState(getStoredUser());
 
     const [activePage, setActivePage] = useState("dashboard");
+    const [columnsDataset, setColumnsDataset] = useState(null);
 
     const [dashboardData, setDashboardData] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -123,8 +127,20 @@ function App() {
                 setLoading(true);
                 setError("");
 
-                const data = await getDatasetDashboard(1);
+                const datasetResponse = await getDatasets();
+                const availableDatasets = Array.isArray(datasetResponse)
+                    ? datasetResponse
+                    : datasetResponse.datasets || [];
 
+                setDatasets(availableDatasets);
+
+                if (availableDatasets.length === 0) {
+                    setDashboardData(null);
+                    setError("No datasets yet. Create a dataset to start exploring your data.");
+                    return;
+                }
+
+                const data = await getDatasetDashboard(availableDatasets[0].id);
                 setDashboardData(data);
             } catch (err) {
                 console.error("Dashboard API error:", err);
@@ -328,6 +344,11 @@ function App() {
                 : refreshedDatasets.datasets || [];
 
             setDatasets(datasetList);
+
+            if (result.dataset?.id) {
+                const dashboard = await getDatasetDashboard(result.dataset.id);
+                setDashboardData(dashboard);
+            }
 
             setTimeout(() => {
                 setShowCreateDatasetModal(false);
@@ -600,6 +621,10 @@ function App() {
     // =========================
 
     function openImportModal() {
+        if (datasets.length === 0) {
+            openCreateDatasetModal();
+            return;
+        }
         setSelectedFile(null);
         setImportError("");
         setImportSuccess("");
@@ -709,18 +734,11 @@ function App() {
 
             setSelectedFile(null);
 
-            if (String(importDatasetId) === "1") {
-                try {
-                    const refreshedDashboard =
-                        await getDatasetDashboard(1);
-
-                    setDashboardData(refreshedDashboard);
-                } catch (dashboardError) {
-                    console.error(
-                        "Dashboard refresh failed:",
-                        dashboardError
-                    );
-                }
+            try {
+                const refreshedDashboard = await getDatasetDashboard(importDatasetId);
+                setDashboardData(refreshedDashboard);
+            } catch (dashboardError) {
+                console.error("Dashboard refresh failed:", dashboardError);
             }
 
             try {
@@ -1073,32 +1091,63 @@ function App() {
 
                         <button
                             type="button"
-                            className="nav-item"
+                            className={`nav-item ${activePage === "sources" ? "active" : ""}`}
+                            onClick={() => navigateTo("sources")}
                         >
                             <FileSpreadsheet size={19} />
-
                             <span>Data Sources</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`nav-item ${activePage === "alerts" ? "active" : ""}`}
+                            onClick={() => navigateTo("alerts")}
+                        >
+                            <AlertCircle size={19} />
+                            <span>Alerts</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`nav-item ${activePage === "reports" ? "active" : ""}`}
+                            onClick={() => navigateTo("reports")}
+                        >
+                            <FileUp size={19} />
+                            <span>Reports</span>
                         </button>
 
                         <p className="nav-section-title">
                             SYSTEM
                         </p>
 
+                        {user.role === "admin" && (
+                            <button
+                                type="button"
+                                className={`nav-item ${activePage === "users" ? "active" : ""}`}
+                                onClick={() => navigateTo("users")}
+                            >
+                                <Users size={19} />
+                                <span>Users</span>
+                            </button>
+                        )}
+
+                        {user.role !== "viewer" && (
+                            <button
+                                type="button"
+                                className={`nav-item ${activePage === "audit" ? "active" : ""}`}
+                                onClick={() => navigateTo("audit")}
+                            >
+                                <Activity size={19} />
+                                <span>Audit Logs</span>
+                            </button>
+                        )}
+
                         <button
                             type="button"
-                            className="nav-item"
-                        >
-                            <Users size={19} />
-
-                            <span>Users</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            className="nav-item"
+                            className={`nav-item ${activePage === "settings" ? "active" : ""}`}
+                            onClick={() => navigateTo("settings")}
                         >
                             <Settings size={19} />
-
                             <span>Settings</span>
                         </button>
                     </nav>
@@ -1123,19 +1172,31 @@ function App() {
                         <div>
                             <p className="breadcrumb">
                                 Workspace /{" "}
-                                {activePage === "dashboard"
-                                    ? "Dashboard"
-                                    : activePage === "datasets"
-                                    ? "Datasets"
-                                    : "Analytics"}
+                                {({
+                                    dashboard: "Dashboard",
+                                    datasets: "Datasets",
+                                    analytics: "Analytics",
+                                    sources: "Data Sources",
+                                    alerts: "Alerts",
+                                    reports: "Reports",
+                                    users: "Users",
+                                    audit: "Audit Logs",
+                                    settings: "Settings"
+                                })[activePage] || "Workspace"}
                             </p>
 
                             <h2>
-                                {activePage === "dashboard"
-                                    ? "Dashboard"
-                                    : activePage === "datasets"
-                                    ? "Datasets"
-                                    : "Analytics"}
+                                {({
+                                    dashboard: "Dashboard",
+                                    datasets: "Datasets",
+                                    analytics: "Analytics",
+                                    sources: "Data Sources",
+                                    alerts: "Alerts",
+                                    reports: "Reports",
+                                    users: "Users",
+                                    audit: "Audit Logs",
+                                    settings: "Settings"
+                                })[activePage] || "Workspace"}
                             </h2>
                         </div>
 
@@ -1190,6 +1251,14 @@ function App() {
                                     Import Data
                                 </button>
                             </div>
+
+                            {!dashboardData && !loading && (
+                                <div className="dashboard-card" style={{ marginBottom: 20 }}>
+                                    <h4 style={{ marginTop: 0 }}>Your workspace is ready</h4>
+                                    <p style={{ color: "#7b8495", fontSize: 13 }}>Create your first dataset, add its columns, then import a CSV or JSON file to populate your dashboard.</p>
+                                    <button type="button" className="primary-button" onClick={openCreateDatasetModal}>Create your first dataset</button>
+                                </div>
+                            )}
 
                             <div className="stats-grid">
                                 <div className="stat-card">
@@ -2014,23 +2083,31 @@ function App() {
                                                                 display:
                                                                     "grid",
                                                                 gridTemplateColumns:
-                                                                    "1fr 1fr",
+                                                                    user.role === "viewer" ? "1fr 1fr" : "1fr 1fr 1fr",
                                                                 gap: "10px",
                                                                 marginTop:
                                                                     "20px"
                                                             }}
                                                         >
-                                                            <button
-                                                                type="button"
-                                                                className="secondary-button"
-                                                                onClick={() =>
-                                                                    openEditDatasetModal(
-                                                                        dataset
-                                                                    )
-                                                                }
-                                                            >
-                                                                Edit
-                                                            </button>
+{user.role !== "viewer" && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="secondary-button"
+                                                                    onClick={() => openEditDatasetModal(dataset)}
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                            )}
+
+                                                            {user.role !== "viewer" && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="secondary-button"
+                                                                    onClick={() => setColumnsDataset(dataset)}
+                                                                >
+                                                                    Manage Columns
+                                                                </button>
+                                                            )}
 
                                                             <button
                                                                 type="button"
@@ -2052,6 +2129,10 @@ function App() {
                                     </>
                                 )}
                         </section>
+                    )}
+
+                    {["sources", "alerts", "reports", "users", "audit", "settings"].includes(activePage) && (
+                        <WorkspacePages page={activePage} user={user} />
                     )}
 
                     {/* =========================
@@ -3628,6 +3709,13 @@ function App() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {columnsDataset && (
+                <DatasetColumnsManager
+                    dataset={columnsDataset}
+                    onClose={() => setColumnsDataset(null)}
+                />
             )}
         </>
     );
