@@ -734,18 +734,11 @@ function App() {
 
             setSelectedFile(null);
 
-            if (String(importDatasetId) === "1") {
-                try {
-                    const refreshedDashboard =
-                        await getDatasetDashboard(1);
-
-                    setDashboardData(refreshedDashboard);
-                } catch (dashboardError) {
-                    console.error(
-                        "Dashboard refresh failed:",
-                        dashboardError
-                    );
-                }
+            try {
+                const refreshedDashboard = await getDatasetDashboard(importDatasetId);
+                setDashboardData(refreshedDashboard);
+            } catch (dashboardError) {
+                console.error("Dashboard refresh failed:", dashboardError);
             }
 
             try {
