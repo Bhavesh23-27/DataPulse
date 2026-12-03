@@ -30,6 +30,8 @@ function WorkspacePages({ page, user }) {
     };
     const info = pageInfo[page] || pageInfo.settings;
     const Icon = info.icon;
+    const canManage = user?.role === "admin" || user?.role === "analyst";
+    const canManageUsers = user?.role === "admin";
 
     async function load() {
         setLoading(true);
@@ -182,7 +184,7 @@ function WorkspacePages({ page, user }) {
                 </div>
             ) : (
                 <>
-                    {["sources", "alerts", "reports", "users"].includes(page) && (
+                    {(["sources", "alerts", "reports"].includes(page) && canManage || page === "users" && canManageUsers) && (
                         <form onSubmit={submit} style={{ ...panelStyle, display: "grid", gap: 14 }}>
                             <h4 style={{ margin: 0 }}> {page === "sources" ? "Add a source" : page === "alerts" ? "Create an alert rule" : page === "reports" ? "Create a report" : "Add a workspace user"}</h4>
                             {page === "sources" && <>
@@ -234,16 +236,16 @@ function WorkspacePages({ page, user }) {
                                 <tbody>{items.map(item => <tr key={item.id}>
                                     {page === "sources" && <>
                                         <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.source_type}</td><td style={{ padding: 10 }}>{item.endpoint || "—"}</td><td style={{ padding: 10 }}>{item.status}</td>
-                                        <td style={{ padding: 10 }}><button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/sources", "source")}><Trash2 size={14} /></button></td>
+                                        <td style={{ padding: 10 }}>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/sources", "source")}><Trash2 size={14} /></button>}</td>
                                     </>}
                                     {page === "alerts" && <>
                                         <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.metric}</td><td style={{ padding: 10 }}>{item.operator} {item.threshold}</td><td style={{ padding: 10 }}>{item.dataset_name || "All datasets"}</td><td style={{ padding: 10 }}>{item.trigger_count || 0}</td><td style={{ padding: 10, whiteSpace: "nowrap" }}>{item.last_triggered_at ? new Date(item.last_triggered_at).toLocaleString() : "Never"}</td>
-                                        <td style={{ padding: 10 }}><button style={{ ...dangerStyle, borderColor: item.enabled ? "#bce6cc" : "#dce1e9", background: item.enabled ? "#f1fbf5" : "#f7f8fb", color: item.enabled ? "#187344" : "#667085" }} onClick={() => toggleAlert(item)}>{item.enabled ? "Enabled" : "Paused"}</button></td>
-                                        <td style={{ padding: 10 }}><button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/alerts", "alert")}><Trash2 size={14} /></button></td>
+                                        <td style={{ padding: 10 }}>{canManage ? <button style={{ ...dangerStyle, borderColor: item.enabled ? "#bce6cc" : "#dce1e9", background: item.enabled ? "#f1fbf5" : "#f7f8fb", color: item.enabled ? "#187344" : "#667085" }} onClick={() => toggleAlert(item)}>{item.enabled ? "Enabled" : "Paused"}</button> : (item.enabled ? "Enabled" : "Paused")}</td>
+                                        <td style={{ padding: 10 }}>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/alerts", "alert")}><Trash2 size={14} /></button>}</td>
                                     </>}
                                     {page === "reports" && <>
                                         <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.dataset_name || "No dataset"}</td><td style={{ padding: 10 }}>{item.format.toUpperCase()}</td><td style={{ padding: 10 }}>{item.frequency}</td><td style={{ padding: 10 }}>{item.last_generated_at ? new Date(item.last_generated_at).toLocaleString() : "Never"}</td>
-                                        <td style={{ padding: 10, display: "flex", gap: 6 }}><button style={buttonStyle} onClick={() => generateReport(item)}>Export</button><button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/reports", "report")}><Trash2 size={14} /></button></td>
+                                        <td style={{ padding: 10, display: "flex", gap: 6 }}><button style={buttonStyle} onClick={() => generateReport(item)}>Export</button>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/reports", "report")}><Trash2 size={14} /></button>}</td>
                                     </>}
                                     {page === "users" && <>
                                         <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.email}</td><td style={{ padding: 10, textTransform: "capitalize" }}>{item.role}</td><td style={{ padding: 10 }}>{new Date(item.created_at).toLocaleDateString()}</td>
