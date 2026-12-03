@@ -12,7 +12,7 @@ function auditAction(action, entityType) {
                     req.user.userId,
                     action,
                     entityType,
-                    req.params.id || req.params.recordId || req.params.columnId || null,
+                    req.params.recordId || req.params.columnId || req.params.id || null,
                     JSON.stringify({ method: req.method, path: req.baseUrl + req.path, status: res.statusCode })
                 ]
             ).catch((error) => console.error("Audit event could not be stored:", error.message));
