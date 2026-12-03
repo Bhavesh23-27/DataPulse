@@ -5,6 +5,7 @@ const {
     getDatasetColumns,
     insertRecords
 } = require("../services/csvImportService");
+const { evaluateDatasetAlerts } = require("../services/alertService");
 
 async function importData(req, res) {
     try {
@@ -65,10 +66,16 @@ async function importData(req, res) {
             datasetId,
             validationResult.transformedRows
         );
+        const triggeredAlerts = await evaluateDatasetAlerts(
+            organizationId,
+            datasetId,
+            insertedRecords
+        );
 
         return res.status(201).json({
             message: "File imported successfully",
             imported_count: insertedRecords.length,
+            triggered_alerts: triggeredAlerts,
             records: insertedRecords
         });
     } catch (error) {
