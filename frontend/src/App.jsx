@@ -12,7 +12,8 @@ import {
     X,
     FileUp,
     CheckCircle2,
-    AlertCircle
+    AlertCircle,
+    Activity
 } from "lucide-react";
 
 import {
@@ -1103,23 +1104,27 @@ function App() {
                             SYSTEM
                         </p>
 
-                        <button
-                            type="button"
-                            className={`nav-item ${activePage === "users" ? "active" : ""}`}
-                            onClick={() => navigateTo("users")}
-                        >
-                            <Users size={19} />
-                            <span>Users</span>
-                        </button>
+                        {user.role === "admin" && (
+                            <button
+                                type="button"
+                                className={`nav-item ${activePage === "users" ? "active" : ""}`}
+                                onClick={() => navigateTo("users")}
+                            >
+                                <Users size={19} />
+                                <span>Users</span>
+                            </button>
+                        )}
 
-                        <button
-                            type="button"
-                            className={`nav-item ${activePage === "audit" ? "active" : ""}`}
-                            onClick={() => navigateTo("audit")}
-                        >
-                            <Activity size={19} />
-                            <span>Audit Logs</span>
-                        </button>
+                        {user.role !== "viewer" && (
+                            <button
+                                type="button"
+                                className={`nav-item ${activePage === "audit" ? "active" : ""}`}
+                                onClick={() => navigateTo("audit")}
+                            >
+                                <Activity size={19} />
+                                <span>Audit Logs</span>
+                            </button>
+                        )}
 
                         <button
                             type="button"
