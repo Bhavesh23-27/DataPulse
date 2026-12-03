@@ -132,6 +132,8 @@ function App() {
                     ? datasetResponse
                     : datasetResponse.datasets || [];
 
+                setDatasets(availableDatasets);
+
                 if (availableDatasets.length === 0) {
                     setDashboardData(null);
                     setError("No datasets yet. Create a dataset to start exploring your data.");
@@ -619,6 +621,10 @@ function App() {
     // =========================
 
     function openImportModal() {
+        if (datasets.length === 0) {
+            openCreateDatasetModal();
+            return;
+        }
         setSelectedFile(null);
         setImportError("");
         setImportSuccess("");
