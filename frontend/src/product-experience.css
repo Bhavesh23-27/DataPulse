@@ -139,3 +139,98 @@ body { background: #f5f7fc; color: var(--dp-ink); }
 .dp-legacy-page .primary-button { border-radius:11px!important; font-weight:700!important; }
 .dp-legacy-page .secondary-button { border-radius:10px!important; }
 @media(max-width:650px){.dp-legacy-page{padding:24px 15px 38px!important}.dp-legacy-page > div:first-child{align-items:flex-start!important;gap:15px!important;flex-wrap:wrap!important}.dp-legacy-page table{min-width:620px}.dp-legacy-page .dashboard-card{padding:17px!important}}
+
+
+/* ─────────────────────────────────────────────────────────────
+   DATAPULSE / PREMIUM MIDNIGHT
+   A deliberate dark analytics workspace — not a light theme with
+   a dark sidebar. Applied consistently across every product page.
+───────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
+  --dp-ink:#edf1ff;
+  --dp-muted:#8995b2;
+  --dp-line:rgba(151,169,211,.13);
+  --dp-violet:#9b8cff;
+  --dp-mint:#45dfbd;
+  --dp-surface:#151d31;
+  --dp-shadow-soft:0 18px 48px rgba(0,0,0,.22);
+}
+html,body,#root,.app {background:#0a1020!important;color:#edf1ff!important}
+body {background:radial-gradient(ellipse at 72% -18%,rgba(91,72,190,.19),transparent 43%),radial-gradient(ellipse at 6% 75%,rgba(24,151,151,.08),transparent 36%),#0a1020!important}
+.app,.main-content {background:transparent!important}
+.main-content {min-height:100vh}
+.sidebar {background:linear-gradient(180deg,#111a2d 0%,#0d1527 100%)!important;border-right:1px solid rgba(146,164,210,.13)!important;box-shadow:12px 0 38px rgba(0,0,0,.14)}
+.sidebar-logo,.sidebar nav,.sidebar-footer {color:#e9edff}
+.sidebar-logo h1,.sidebar-logo span {color:#f3f4ff!important}
+.sidebar .logo-mark {background:linear-gradient(145deg,#8f7cff,#5d4be1)!important;box-shadow:0 7px 24px rgba(117,95,255,.32)}
+.sidebar a,.sidebar button {color:#98a5c1!important;border-radius:10px!important}
+.sidebar a:hover,.sidebar button:hover {background:rgba(135,119,255,.1)!important;color:#e6e2ff!important}
+.sidebar a.active,.sidebar button.active {background:linear-gradient(100deg,rgba(123,103,255,.22),rgba(80,196,190,.08))!important;color:#fff!important;box-shadow:inset 2px 0 #9b8cff}
+.topbar {background:rgba(13,21,39,.82)!important;border-bottom:1px solid var(--dp-line)!important;box-shadow:0 8px 28px rgba(0,0,0,.13)!important;backdrop-filter:blur(18px)}
+.topbar * {color:#dce4fa}
+.dp-dashboard,.dp-workspace {color:#edf1ff}
+.dp-breadcrumb,.dp-cell-muted,.dp-page-subtitle {color:#8995b2!important}
+.dp-breadcrumb strong {color:#c2cbea!important}
+.dp-kicker {color:#a99cff!important;letter-spacing:1.25px!important}
+.dp-page-heading h1,.dp-dashboard h1,.dp-workspace h1 {color:#f4f5ff!important;letter-spacing:-1.1px!important}
+.dp-page-heading p,.dp-dashboard p,.dp-workspace p {color:#97a3bf}
+.dp-panel,.dp-metric-card,.dp-chart-card,.dp-table-panel,.dp-create-panel,.dp-account-card,.dp-settings-details,.dashboard-card {
+ background:linear-gradient(145deg,rgba(25,35,57,.97),rgba(18,27,46,.98))!important;
+ border:1px solid rgba(146,164,210,.14)!important;
+ border-radius:17px!important;
+ box-shadow:0 15px 42px rgba(0,0,0,.19),inset 0 1px rgba(255,255,255,.025)!important;
+ color:#e8edff!important;
+}
+.dp-metric-card {position:relative;overflow:hidden}
+.dp-metric-card:after {content:"";position:absolute;right:-35px;top:-48px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(143,124,255,.13),transparent 68%);pointer-events:none}
+.dp-metric-card p,.dp-metric-card .dp-metric-label {color:#9aa7c4!important}
+.dp-metric-card strong,.dp-metric-value {color:#f5f6ff!important}
+.dp-metric-icon,.dp-stat-icon,.dp-create-icon,.dp-empty-icon {background:rgba(139,120,255,.13)!important;color:#b6aaff!important;border:1px solid rgba(154,137,255,.15)}
+.dp-stat-icon.mint {background:rgba(54,213,177,.11)!important;color:#55dfbd!important}
+.dp-stat-icon.blue {background:rgba(78,160,255,.12)!important;color:#80bcff!important}
+.dp-metric-note,.dp-count-pill {background:rgba(139,120,255,.13)!important;color:#c0b7ff!important}
+.dp-chart-card h2,.dp-panel h2,.dp-table-heading h2,.dp-panel-heading h2,.dashboard-card h4 {color:#eff2ff!important}
+.dp-chart-card p,.dp-panel-heading p,.dp-table-heading p {color:#8e9bb8!important}
+.dp-chart-card svg text,.dp-dashboard svg text {fill:#8997b5!important}
+.dp-chart-card .recharts-cartesian-grid line,.dp-dashboard .recharts-cartesian-grid line {stroke:rgba(153,171,211,.13)!important}
+.dp-chart-card .recharts-tooltip-wrapper .recharts-default-tooltip {background:#1c2943!important;border:1px solid #34415f!important;border-radius:10px!important;color:#f2f4ff!important}
+.dp-table-heading {border-bottom:1px solid var(--dp-line)}
+.dp-data-table th {background:#111a2d!important;color:#8e9bb8!important;border-color:var(--dp-line)!important}
+.dp-data-table td {color:#c0cbe2!important;border-color:var(--dp-line)!important}
+.dp-data-table td strong {color:#edf1ff!important}
+.dp-data-table tbody tr:hover {background:rgba(143,124,255,.055)!important}
+.dp-field {color:#aeb9d2!important}
+.dp-field input,.dp-field select,.dp-field textarea,.dp-legacy-page input,.dp-legacy-page select,.dp-legacy-page textarea {
+ background:#0f192c!important;color:#edf1ff!important;border:1px solid rgba(145,165,211,.2)!important;border-radius:10px!important
+}
+.dp-field input::placeholder,.dp-legacy-page input::placeholder {color:#64728f!important}
+.dp-field input:focus,.dp-field select:focus,.dp-legacy-page input:focus,.dp-legacy-page select:focus,.dp-legacy-page textarea:focus {border-color:#9483ff!important;box-shadow:0 0 0 3px rgba(139,120,255,.14)!important}
+.dp-button-primary,.dp-primary-button,.primary-button {background:linear-gradient(110deg,#7664f4,#5c52d9)!important;color:#fff!important;border:1px solid rgba(193,184,255,.2)!important;box-shadow:0 8px 22px rgba(99,81,225,.26)!important}
+.dp-button-primary:hover,.primary-button:hover {filter:brightness(1.12);transform:translateY(-1px)}
+.dp-button-secondary,.dp-small-button,.dp-icon-button,.secondary-button {background:#1b2740!important;color:#c6d0e8!important;border:1px solid rgba(146,164,210,.18)!important}
+.dp-button-secondary:hover,.dp-icon-button:hover,.secondary-button:hover {background:#263454!important;color:#fff!important;border-color:rgba(157,140,255,.45)!important}
+.dp-status.is-good {background:rgba(49,204,160,.12)!important;color:#65e2bf!important}
+.dp-status.is-good i {background:#45dfbd!important}
+.dp-status:not(.is-good) {background:rgba(238,177,86,.12)!important;color:#f0c078!important}
+.dp-status:not(.is-good) i {background:#eeb156!important}
+.dp-condition,.dp-format,.dp-role,.dp-action-label {background:rgba(139,120,255,.13)!important;color:#c4baff!important}
+.dp-user-cell>span,.dp-account-avatar {background:linear-gradient(145deg,#8775ff,#5145c5)!important;color:#fff!important}
+.dp-settings-row {border-color:var(--dp-line)!important;color:#8e9bb8!important}
+.dp-settings-row strong {color:#e3e9fb!important}
+.dp-settings-note,.dp-form-footer>span {color:#8492b1!important}
+.dp-table-empty {color:#8e9bb8!important}
+.dp-table-empty strong {color:#dce4f8!important}
+.dp-notice.is-success {background:rgba(40,190,148,.1)!important;border-color:rgba(69,223,189,.2)!important;color:#70e4c4!important}
+.dp-notice.is-error {background:rgba(224,82,113,.1)!important;border-color:rgba(224,82,113,.22)!important;color:#ff9cad!important}
+.dp-legacy-page {color:#edf1ff!important}
+.dp-legacy-page h3,.dp-legacy-page h4,.dp-legacy-page strong {color:#eff2ff!important}
+.dp-legacy-page p,.dp-legacy-page label {color:#9aa7c4!important}
+.dp-legacy-page .dashboard-card {background:linear-gradient(145deg,#192339,#121b2e)!important;border-color:var(--dp-line)!important}
+.dp-legacy-page th {background:#111a2d!important;color:#8e9bb8!important}
+.dp-legacy-page td {color:#c3cde3!important}
+.dp-legacy-page td,.dp-legacy-page th {border-color:var(--dp-line)!important}
+.dp-empty-hero {background:radial-gradient(ellipse at 80% 10%,rgba(125,102,255,.2),transparent 40%),linear-gradient(130deg,#1a2340,#111a2d)!important;border:1px solid rgba(157,140,255,.22)!important;color:#edf1ff!important}
+.dp-empty-hero h2,.dp-empty-hero h3 {color:#fff!important}
+.dp-empty-hero p {color:#a9b5d0!important}
+@media(max-width:650px){.dp-dashboard,.dp-workspace{padding-left:15px;padding-right:15px}.dp-page-heading h1{font-size:27px}}
