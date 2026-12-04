@@ -784,6 +784,7 @@ function App() {
     if (!user) {
         return (
             <div
+                className="login-screen"
                 style={{
                     minHeight: "100vh",
                     display: "flex",
@@ -794,6 +795,7 @@ function App() {
                 }}
             >
                 <div
+                    className="login-panel"
                     style={{
                         width: "100%",
                         maxWidth: "420px",
