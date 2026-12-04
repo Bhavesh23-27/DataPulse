@@ -1,266 +1,51 @@
 import { useEffect, useState } from "react";
-import { Activity, Bell, CheckCircle2, Database, FileText, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { Activity, Bell, CheckCircle2, Database, FileText, Plus, RefreshCw, Trash2, Users, AlertTriangle, Download, ShieldCheck, Clock3, CirclePause, CircleCheck, Settings2 } from "lucide-react";
 import api from "./api";
-
-const panelStyle = { background: "#fff", border: "1px solid #e6e9ef", borderRadius: 12, padding: 22 };
-const inputStyle = { width: "100%", height: 40, padding: "0 11px", border: "1px solid #dce1e9", borderRadius: 8, background: "#fff", color: "#273044", font: "inherit" };
-const muted = { color: "#7b8495", fontSize: 13 };
-
-function Message({ error, success }) {
-    if (!error && !success) return null;
-    return <p role="status" style={{ color: error ? "#be123c" : "#187344", fontSize: 13 }}>{error || success}</p>;
+const pageInfo = {
+ sources:{title:"Data sources",eyebrow:"DATA CONNECTIONS",description:"Keep the systems and files behind your workspace organized.",icon:Database,empty:"No data sources connected yet."},
+ alerts:{title:"Smart alerts",eyebrow:"MONITORING",description:"Watch important metrics and know when a threshold is crossed.",icon:Bell,empty:"No alert rules created yet."},
+ reports:{title:"Reports",eyebrow:"SHARE YOUR DATA",description:"Create reusable report definitions and export the data your team needs.",icon:FileText,empty:"No reports created yet."},
+ users:{title:"Workspace users",eyebrow:"TEAM ACCESS",description:"Manage the people and roles that can access this workspace.",icon:Users,empty:"No workspace users found."},
+ audit:{title:"Audit history",eyebrow:"WORKSPACE ACTIVITY",description:"A clear trail of important actions across your workspace.",icon:Activity,empty:"No activity has been recorded yet."},
+ settings:{title:"Settings",eyebrow:"PREFERENCES",description:"Review your account and workspace information.",icon:Settings2,empty:""}
+};
+function Notice({error,success}){if(!error&&!success)return null;return <div className={"dp-notice "+(error?"is-error":"is-success")} role="status">{error?<AlertTriangle size={16}/>:<CheckCircle2 size={16}/>} {error||success}</div>;}
+function Status({children,good=false}){return <span className={"dp-status "+(good?"is-good":"")}><i/>{children}</span>;}
+function WorkspacePages({page,user}){
+ const [items,setItems]=useState([]),[datasets,setDatasets]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[success,setSuccess]=useState(""),[saving,setSaving]=useState(false),[form,setForm]=useState({});
+ const info=pageInfo[page]||pageInfo.settings,Icon=info.icon,canManage=user?.role==="admin"||user?.role==="analyst",canManageUsers=user?.role==="admin";
+ async function load(){setLoading(true);setError("");try{const [response,datasetResponse]=await Promise.all([page==="settings"?Promise.resolve({data:[]}):api.get(page==="sources"?"/workspace/sources":page==="alerts"?"/workspace/alerts":page==="reports"?"/workspace/reports":page==="users"?"/workspace/users":"/workspace/audit-logs"),page==="alerts"||page==="reports"?api.get("/datasets"):Promise.resolve({data:[]})]);setItems(Array.isArray(response.data)?response.data:[]);setDatasets(Array.isArray(datasetResponse.data)?datasetResponse.data:datasetResponse.data.datasets||[]);}catch(err){setError(err.response?.data?.error||"Unable to load this workspace page.");}finally{setLoading(false);}}
+ useEffect(()=>{load();},[page]);
+ function setField(key,value){setForm(current=>({...current,[key]:value}));}
+ async function submit(event){event.preventDefault();setError("");setSuccess("");setSaving(true);try{if(page==="sources"){await api.post("/workspace/sources",form);setSuccess("Data source added.");}else if(page==="alerts"){await api.post("/workspace/alerts",{...form,threshold:Number(form.threshold),dataset_id:form.dataset_id||null});setSuccess("Alert rule created.");}else if(page==="reports"){await api.post("/workspace/reports",{...form,dataset_id:form.dataset_id||null});setSuccess("Report definition created.");}else if(page==="users"){await api.post("/users",form);setSuccess("Workspace user created.");}setForm({});await load();}catch(err){setError(err.response?.data?.error||"The action could not be completed.");}finally{setSaving(false);}}
+ async function removeItem(id,endpoint,label){if(!window.confirm("Delete this "+label+"?"))return;try{await api.delete(endpoint+"/"+id);setSuccess(label.charAt(0).toUpperCase()+label.slice(1)+" deleted.");await load();}catch(err){setError(err.response?.data?.error||"Unable to delete "+label+".");}}
+ async function toggleAlert(item){try{await api.patch("/workspace/alerts/"+item.id,{enabled:!item.enabled});await load();}catch(err){setError(err.response?.data?.error||"Unable to update alert.");}}
+ async function generateReport(item){setError("");try{const response=await api.get("/workspace/reports/"+item.id+"/generate",{responseType:item.format==="csv"?"blob":"json"});const blob=item.format==="csv"?new Blob([response.data],{type:"text/csv"}):new Blob([JSON.stringify(response.data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="datapulse-report-"+item.id+"."+(item.format==="csv"?"csv":"json");document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);setSuccess("Report generated and downloaded.");await load();}catch(err){setError(err.response?.data?.error||"Unable to generate report. Check that the report has a dataset.");}}
+ const field=(label,key,placeholder,type="text",required=true)=><label className="dp-field">{label}<input type={type} required={required} placeholder={placeholder} value={form[key]||""} onChange={e=>setField(key,e.target.value)}/></label>;
+ const select=(label,key,options,required=true)=><label className="dp-field">{label}<select required={required} value={form[key]||""} onChange={e=>setField(key,e.target.value)}><option value="">Select {label.toLowerCase()}</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
+ const formTitle=page==="sources"?"Add a source":page==="alerts"?"Create an alert rule":page==="reports"?"Create a report":"Invite a workspace user";
+ const canCreate=(["sources","alerts","reports"].includes(page)&&canManage)||(page==="users"&&canManageUsers);
+ function renderRows(){
+  if(page==="sources")return items.map(item=><tr key={item.id}><td><strong>{item.name}</strong><small>{item.description||"—"}</small></td><td>{item.source_type?.replace("_"," ")}</td><td className="dp-cell-muted">{item.endpoint||"No endpoint"}</td><td><Status good={item.status==="active"}>{item.status||"pending"}</Status></td><td>{canManage&&<button className="dp-icon-button danger" title="Delete source" onClick={()=>removeItem(item.id,"/workspace/sources","source")}><Trash2 size={15}/></button>}</td></tr>);
+  if(page==="alerts")return items.map(item=><tr key={item.id}><td><strong>{item.name}</strong><small>{item.dataset_name||"All datasets"}</small></td><td>{item.metric}</td><td><span className="dp-condition">{item.operator} {item.threshold}</span></td><td>{item.trigger_count||0}</td><td className="dp-cell-muted">{item.last_triggered_at?new Date(item.last_triggered_at).toLocaleString():"Never"}</td><td><Status good={item.enabled}>{item.enabled?"Enabled":"Paused"}</Status></td><td className="dp-row-actions">{canManage&&<><button className="dp-icon-button" title={item.enabled?"Pause alert":"Enable alert"} onClick={()=>toggleAlert(item)}>{item.enabled?<CirclePause size={15}/>:<CircleCheck size={15}/>}</button><button className="dp-icon-button danger" title="Delete alert" onClick={()=>removeItem(item.id,"/workspace/alerts","alert")}><Trash2 size={15}/></button></>}</td></tr>);
+  if(page==="reports")return items.map(item=><tr key={item.id}><td><strong>{item.name}</strong><small>{item.dataset_name||"No dataset selected"}</small></td><td><span className="dp-format">{item.format?.toUpperCase()}</span></td><td>{item.frequency}</td><td className="dp-cell-muted">{item.last_generated_at?new Date(item.last_generated_at).toLocaleString():"Not generated"}</td><td className="dp-row-actions"><button className="dp-small-button" onClick={()=>generateReport(item)}><Download size={14}/> Export</button>{canManage&&<button className="dp-icon-button danger" title="Delete report" onClick={()=>removeItem(item.id,"/workspace/reports","report")}><Trash2 size={15}/></button>}</td></tr>);
+  if(page==="users")return items.map(item=><tr key={item.id}><td><div className="dp-user-cell"><span>{item.name?.charAt(0)?.toUpperCase()||"U"}</span><div><strong>{item.name}</strong><small>{item.email}</small></div></div></td><td><span className="dp-role">{item.role}</span></td><td className="dp-cell-muted">{new Date(item.created_at).toLocaleDateString()}</td><td><ShieldCheck size={17} color="#1da88a"/></td></tr>);
+  return items.map(item=><tr key={item.id}><td className="dp-cell-muted">{new Date(item.created_at).toLocaleString()}</td><td><strong>{item.user_name||"Former user"}</strong></td><td><span className="dp-action-label">{item.action}</span></td><td>{item.entity_type} #{item.entity_id||"—"}</td><td className="dp-cell-muted dp-details-cell">{JSON.stringify(item.details||{})}</td></tr>);
+ }
+ return <section className="dp-workspace">
+  <div className="dp-page-heading dp-workspace-heading"><div><div className="dp-breadcrumb"><span>Workspace</span><span>/</span><strong>{info.title}</strong></div><p className="dp-kicker">{info.eyebrow}</p><h1>{info.title}</h1><p className="dp-page-subtitle">{info.description}</p></div><button className="dp-button dp-button-secondary" onClick={load} disabled={loading}><RefreshCw size={15} className={loading?"dp-rotate":""}/> Refresh</button></div>
+  <Notice error={error} success={success}/>
+  {page==="settings"?<div className="dp-settings-grid"><article className="dp-panel dp-account-card"><div className="dp-account-avatar">{user?.name?.charAt(0)?.toUpperCase()||"B"}</div><div><span className="dp-kicker">SIGNED IN AS</span><h2>{user?.name||"Workspace member"}</h2><p>{user?.email||"No email available"}</p></div><span className="dp-role">{user?.role||"member"}</span></article><article className="dp-panel dp-settings-details"><div className="dp-panel-heading"><div><span className="dp-kicker">WORKSPACE PROFILE</span><h2>Account details</h2><p>Your current access and organization information.</p></div><ShieldCheck size={22} color="#6b60e8"/></div>{[["Full name",user?.name||"—"],["Email address",user?.email||"—"],["Workspace role",user?.role||"—"],["Organization ID","#"+(user?.organization_id||user?.organizationId||"—")]].map(([label,value])=><div className="dp-settings-row" key={label}><span>{label}</span><strong className={label==="Workspace role"?"capitalize":""}>{value}</strong></div>)}<p className="dp-settings-note"><ShieldCheck size={15}/> DataPulse uses organization-scoped access controls. Contact an administrator to change your role.</p></article></div>:<>
+   <div className="dp-workspace-stats"><div className="dp-panel"><span className="dp-stat-icon"><Icon size={18}/></span><div><small>Total {page==="users"?"members":page}</small><strong>{loading?"—":items.length}</strong></div></div><div className="dp-panel"><span className="dp-stat-icon mint"><CheckCircle2 size={18}/></span><div><small>{page==="alerts"?"Active rules":"Workspace status"}</small><strong>{page==="alerts"?items.filter(i=>i.enabled).length:"Healthy"}</strong></div></div><div className="dp-panel"><span className="dp-stat-icon blue"><Clock3 size={18}/></span><div><small>{page==="reports"?"Ready to export":"Last refreshed"}</small><strong>{page==="reports"?items.length:"Just now"}</strong></div></div></div>
+   {canCreate&&<form className="dp-panel dp-create-panel" onSubmit={submit}><div className="dp-panel-heading"><div><span className="dp-kicker">WORKSPACE ACTION</span><h2>{formTitle}</h2><p>Fill in the details below to add it to your workspace.</p></div><span className="dp-create-icon"><Plus size={18}/></span></div><div className="dp-form-grid">
+    {page==="sources"&&<>{field("Source name","name","e.g. Production API")}{select("Source type","source_type",["postgresql","mysql","rest_api","csv","json","other"].map(v=>({value:v,label:v.replace("_"," ").toUpperCase()})))}{field("Endpoint / connection reference","endpoint","https://api.example.com","text",false)}{field("Description","description","Optional notes","text",false)}</>}
+    {page==="alerts"&&<>{field("Alert name","name","e.g. Low monthly sales")}{field("Metric / column","metric","e.g. Sales")}{select("Condition","operator",[">",">=","<","<=","="].map(v=>({value:v,label:v})))}{field("Threshold","threshold","10000","number")}{select("Dataset (optional)","dataset_id",datasets.map(d=>({value:String(d.id),label:d.name})),false)}</>}
+    {page==="reports"&&<>{field("Report name","name","e.g. Monthly sales report")}{select("Dataset","dataset_id",datasets.map(d=>({value:String(d.id),label:d.name})))}{select("Format","format",[{value:"json",label:"JSON"},{value:"csv",label:"CSV"}])}{select("Frequency","frequency",["manual","daily","weekly","monthly"].map(v=>({value:v,label:v})))}</>}
+    {page==="users"&&<>{field("Full name","name","New team member")}{field("Email address","email","name@example.com","email")}{field("Temporary password","password","At least 8 characters","password")}{select("Role","role",["viewer","analyst","admin"].map(v=>({value:v,label:v})))}</>}
+   </div><div className="dp-form-footer"><span>Complete the required fields to continue.</span><button className="dp-button dp-button-primary" type="submit" disabled={saving}><Plus size={15}/>{saving?"Saving…":"Save changes"}</button></div></form>}
+   <article className="dp-panel dp-table-panel"><div className="dp-table-heading"><div><span className="dp-kicker">DIRECTORY</span><h2>{info.title}</h2><p>{items.length} {items.length===1?"entry":"entries"} in this workspace</p></div><span className="dp-count-pill">{items.length} total</span></div>
+   {loading?<div className="dp-table-empty"><span className="dp-spinner"/>Loading workspace data…</div>:items.length===0?<div className="dp-table-empty"><span className="dp-empty-icon"><Icon size={23}/></span><strong>{info.empty}</strong><p>{canCreate?"Use the form above to add your first entry.":"New entries will appear here when available."}</p></div>:<div className="dp-table-scroll"><table className="dp-data-table"><thead><tr>{(page==="sources"?["Source","Type","Endpoint","Status",""]:page==="alerts"?["Alert rule","Metric","Condition","Triggers","Last triggered","Status",""]:page==="reports"?["Report","Format","Frequency","Last generated",""]:page==="users"?["Member","Role","Joined","Access"]:["When","User","Action","Entity","Details"]).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{renderRows()}</tbody></table></div>}</article>
+  </>}
+ </section>;
 }
-
-function WorkspacePages({ page, user }) {
-    const [items, setItems] = useState([]);
-    const [datasets, setDatasets] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [saving, setSaving] = useState(false);
-    const [form, setForm] = useState({});
-
-    const pageInfo = {
-        sources: { title: "Data Sources", description: "Keep track of the systems and files your workspace uses.", icon: Database },
-        alerts: { title: "Smart Alerts", description: "Define metric thresholds and enable or pause alert rules.", icon: Bell },
-        reports: { title: "Reports", description: "Create reusable report definitions and export dataset records.", icon: FileText },
-        users: { title: "Workspace Users", description: "Manage who can access this organization and their roles.", icon: Users },
-        audit: { title: "Audit History", description: "Review recent changes made in this workspace.", icon: Activity },
-        settings: { title: "Settings", description: "Workspace and account information.", icon: Activity }
-    };
-    const info = pageInfo[page] || pageInfo.settings;
-    const Icon = info.icon;
-    const canManage = user?.role === "admin" || user?.role === "analyst";
-    const canManageUsers = user?.role === "admin";
-
-    async function load() {
-        setLoading(true);
-        setError("");
-        try {
-            const [response, datasetResponse] = await Promise.all([
-                page === "settings" ? Promise.resolve({ data: [] }) :
-                    api.get(page === "sources" ? "/workspace/sources" :
-                        page === "alerts" ? "/workspace/alerts" :
-                        page === "reports" ? "/workspace/reports" :
-                        page === "users" ? "/workspace/users" : "/workspace/audit-logs"),
-                page === "alerts" || page === "reports" ? api.get("/datasets") : Promise.resolve({ data: [] })
-            ]);
-            setItems(Array.isArray(response.data) ? response.data : []);
-            setDatasets(Array.isArray(datasetResponse.data) ? datasetResponse.data : datasetResponse.data.datasets || []);
-        } catch (err) {
-            setError(err.response?.data?.error || "Unable to load this workspace page.");
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    useEffect(() => { load(); }, [page]);
-
-    function setField(key, value) {
-        setForm((current) => ({ ...current, [key]: value }));
-    }
-
-    async function submit(event) {
-        event.preventDefault();
-        setError("");
-        setSuccess("");
-        setSaving(true);
-        try {
-            if (page === "sources") {
-                await api.post("/workspace/sources", form);
-                setSuccess("Data source added.");
-            } else if (page === "alerts") {
-                await api.post("/workspace/alerts", { ...form, threshold: Number(form.threshold), dataset_id: form.dataset_id || null });
-                setSuccess("Alert rule created.");
-            } else if (page === "reports") {
-                await api.post("/workspace/reports", { ...form, dataset_id: form.dataset_id || null });
-                setSuccess("Report definition created.");
-            } else if (page === "users") {
-                await api.post("/users", form);
-                setSuccess("Workspace user created.");
-            }
-            setForm({});
-            await load();
-        } catch (err) {
-            setError(err.response?.data?.error || "The action could not be completed.");
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    async function removeItem(id, endpoint, label) {
-        if (!window.confirm(`Delete this ${label}?`)) return;
-        try {
-            await api.delete(`${endpoint}/${id}`);
-            setSuccess(`${label} deleted.`);
-            await load();
-        } catch (err) {
-            setError(err.response?.data?.error || `Unable to delete ${label}.`);
-        }
-    }
-
-    async function toggleAlert(item) {
-        try {
-            await api.patch(`/workspace/alerts/${item.id}`, { enabled: !item.enabled });
-            await load();
-        } catch (err) {
-            setError(err.response?.data?.error || "Unable to update alert.");
-        }
-    }
-
-    async function generateReport(item) {
-        setError("");
-        try {
-            const response = await api.get(`/workspace/reports/${item.id}/generate`, {
-                responseType: item.format === "csv" ? "blob" : "json"
-            });
-            if (item.format === "csv") {
-                const url = URL.createObjectURL(new Blob([response.data], { type: "text/csv" }));
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `datapulse-report-${item.id}.csv`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
-            } else {
-                const url = URL.createObjectURL(new Blob([JSON.stringify(response.data, null, 2)], { type: "application/json" }));
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `datapulse-report-${item.id}.json`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
-            }
-            setSuccess("Report generated and downloaded.");
-            await load();
-        } catch (err) {
-            setError(err.response?.data?.error || "Unable to generate report. Check that the report has a dataset.");
-        }
-    }
-
-    const field = (label, key, placeholder, type = "text", required = true) => (
-        <label style={{ display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 600 }}>
-            {label}
-            <input style={inputStyle} type={type} required={required} placeholder={placeholder} value={form[key] || ""} onChange={(event) => setField(key, event.target.value)} />
-        </label>
-    );
-
-    const select = (label, key, options, required = true) => (
-        <label style={{ display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 600 }}>
-            {label}
-            <select style={inputStyle} required={required} value={form[key] || ""} onChange={(event) => setField(key, event.target.value)}>
-                <option value="">Select {label.toLowerCase()}</option>
-                {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-        </label>
-    );
-
-    const buttonStyle = { border: "1px solid #635bff", borderRadius: 8, background: "#635bff", color: "#fff", padding: "10px 14px", fontWeight: 600, cursor: "pointer" };
-    const dangerStyle = { border: "1px solid #fecdd3", borderRadius: 8, background: "#fff5f6", color: "#be123c", padding: "7px 10px", cursor: "pointer" };
-
-    return (
-        <section className="dashboard-content workspace-page" style={{ display: "grid", gap: 18 }}>
-            <div className="welcome-section">
-                <div>
-                    <p className="eyebrow">WORKSPACE</p>
-                    <h3 style={{ display: "flex", alignItems: "center", gap: 9 }}><Icon size={22} />{info.title}</h3>
-                    <p>{info.description}</p>
-                </div>
-                <button className="secondary-button" style={{ width: "auto", display: "flex", alignItems: "center", gap: 8 }} onClick={load}><RefreshCw size={15} /> Refresh</button>
-            </div>
-
-            <Message error={error} success={success} />
-
-            {page === "settings" ? (
-                <div style={panelStyle}>
-                    <h4 style={{ marginTop: 0 }}>Your account</h4>
-                    <p style={muted}>Name: <strong>{user?.name || "—"}</strong></p>
-                    <p style={muted}>Email: <strong>{user?.email || "—"}</strong></p>
-                    <p style={muted}>Role: <strong style={{ textTransform: "capitalize" }}>{user?.role || "—"}</strong></p>
-                    <p style={muted}>Organization ID: <strong>{user?.organization_id || user?.organizationId || "—"}</strong></p>
-                    <p style={muted}>DataPulse uses organization-scoped access controls. Ask an administrator to change your role.</p>
-                </div>
-            ) : (
-                <>
-                    {(["sources", "alerts", "reports"].includes(page) && canManage || page === "users" && canManageUsers) && (
-                        <form onSubmit={submit} style={{ ...panelStyle, display: "grid", gap: 14 }}>
-                            <h4 style={{ margin: 0 }}> {page === "sources" ? "Add a source" : page === "alerts" ? "Create an alert rule" : page === "reports" ? "Create a report" : "Add a workspace user"}</h4>
-                            {page === "sources" && <>
-                                {field("Source name", "name", "e.g. Production API")}
-                                {select("Source type", "source_type", ["postgresql","mysql","rest_api","csv","json","other"].map(v => ({ value: v, label: v.replace("_", " ").toUpperCase() })))}
-                                {field("Endpoint / connection reference", "endpoint", "https://api.example.com", "text", false)}
-                                {field("Description", "description", "Optional notes", "text", false)}
-                            </>}
-                            {page === "alerts" && <>
-                                {field("Alert name", "name", "e.g. Low monthly sales")}
-                                {field("Metric / column", "metric", "e.g. Sales")}
-                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                    {select("Condition", "operator", [">",">=","<","<=","="].map(v => ({ value: v, label: v })))}
-                                    {field("Threshold", "threshold", "10000", "number")}
-                                </div>
-                                {select("Dataset (optional)", "dataset_id", datasets.map(d => ({ value: String(d.id), label: d.name })), false)}
-                            </>}
-                            {page === "reports" && <>
-                                {field("Report name", "name", "e.g. Monthly sales report")}
-                                {select("Dataset", "dataset_id", datasets.map(d => ({ value: String(d.id), label: d.name })))}
-                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                    {select("Format", "format", [{ value: "json", label: "JSON" }, { value: "csv", label: "CSV" }])}
-                                    {select("Frequency", "frequency", ["manual","daily","weekly","monthly"].map(v => ({ value: v, label: v })))}
-                                </div>
-                            </>}
-                            {page === "users" && <>
-                                {field("Full name", "name", "New team member")}
-                                {field("Email", "email", "name@example.com", "email")}
-                                {field("Temporary password", "password", "At least 8 characters", "password")}
-                                {select("Role", "role", ["viewer","analyst","admin"].map(v => ({ value: v, label: v })))}
-                            </>}
-                            <div><button type="submit" style={buttonStyle} disabled={saving}><Plus size={15} style={{ verticalAlign: "middle", marginRight: 5 }} />{saving ? "Saving..." : "Save"}</button></div>
-                        </form>
-                    )}
-
-                    <div style={{ ...panelStyle, overflowX: "auto" }}>
-                        {loading ? <p style={muted}>Loading {info.title.toLowerCase()}…</p> : items.length === 0 ? (
-                            <div style={{ textAlign: "center", padding: 28 }}>
-                                <CheckCircle2 size={30} color="#98a1b2" />
-                                <p style={{ ...muted, marginBottom: 0 }}>Nothing here yet. Add your first item using the form above.</p>
-                            </div>
-                        ) : (
-                            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-                                <thead><tr>{(page === "sources" ? ["Name","Type","Endpoint","Status",""] :
-                                    page === "alerts" ? ["Alert","Metric","Condition","Dataset","Triggers","Last triggered","Status",""] :
-                                    page === "reports" ? ["Report","Dataset","Format","Frequency","Last generated",""] :
-                                    page === "users" ? ["Name","Email","Role","Created",""] :
-                                    ["When","User","Action","Entity","Details"]).map(h => <th key={h} style={{ padding: "11px 9px", color: "#7b8495", borderBottom: "1px solid #edf0f4", whiteSpace: "nowrap" }}>{h}</th>)}</tr></thead>
-                                <tbody>{items.map(item => <tr key={item.id}>
-                                    {page === "sources" && <>
-                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.source_type}</td><td style={{ padding: 10 }}>{item.endpoint || "—"}</td><td style={{ padding: 10 }}>{item.status}</td>
-                                        <td style={{ padding: 10 }}>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/sources", "source")}><Trash2 size={14} /></button>}</td>
-                                    </>}
-                                    {page === "alerts" && <>
-                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.metric}</td><td style={{ padding: 10 }}>{item.operator} {item.threshold}</td><td style={{ padding: 10 }}>{item.dataset_name || "All datasets"}</td><td style={{ padding: 10 }}>{item.trigger_count || 0}</td><td style={{ padding: 10, whiteSpace: "nowrap" }}>{item.last_triggered_at ? new Date(item.last_triggered_at).toLocaleString() : "Never"}</td>
-                                        <td style={{ padding: 10 }}>{canManage ? <button style={{ ...dangerStyle, borderColor: item.enabled ? "#bce6cc" : "#dce1e9", background: item.enabled ? "#f1fbf5" : "#f7f8fb", color: item.enabled ? "#187344" : "#667085" }} onClick={() => toggleAlert(item)}>{item.enabled ? "Enabled" : "Paused"}</button> : (item.enabled ? "Enabled" : "Paused")}</td>
-                                        <td style={{ padding: 10 }}>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/alerts", "alert")}><Trash2 size={14} /></button>}</td>
-                                    </>}
-                                    {page === "reports" && <>
-                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.dataset_name || "No dataset"}</td><td style={{ padding: 10 }}>{item.format.toUpperCase()}</td><td style={{ padding: 10 }}>{item.frequency}</td><td style={{ padding: 10 }}>{item.last_generated_at ? new Date(item.last_generated_at).toLocaleString() : "Never"}</td>
-                                        <td style={{ padding: 10, display: "flex", gap: 6 }}><button style={buttonStyle} onClick={() => generateReport(item)}>Export</button>{canManage && <button style={dangerStyle} onClick={() => removeItem(item.id, "/workspace/reports", "report")}><Trash2 size={14} /></button>}</td>
-                                    </>}
-                                    {page === "users" && <>
-                                        <td style={{ padding: 10 }}>{item.name}</td><td style={{ padding: 10 }}>{item.email}</td><td style={{ padding: 10, textTransform: "capitalize" }}>{item.role}</td><td style={{ padding: 10 }}>{new Date(item.created_at).toLocaleDateString()}</td>
-                                    </>}
-                                    {page === "audit" && <>
-                                        <td style={{ padding: 10, whiteSpace: "nowrap" }}>{new Date(item.created_at).toLocaleString()}</td><td style={{ padding: 10 }}>{item.user_name || "Former user"}</td><td style={{ padding: 10 }}>{item.action}</td><td style={{ padding: 10 }}>{item.entity_type} #{item.entity_id || "—"}</td><td style={{ padding: 10 }}>{JSON.stringify(item.details || {})}</td>
-                                    </>}
-                                </tr>)}</tbody>
-                            </table>
-                        )}
-                    </div>
-                </>
-            )}
-        </section>
-    );
-}
-
 export default WorkspacePages;
