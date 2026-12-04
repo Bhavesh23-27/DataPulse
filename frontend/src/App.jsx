@@ -41,6 +41,7 @@ import {
 } from "./api";
 
 import "./App.css";
+import "./product-ui.css";
 import WorkspacePages from "./WorkspacePages.jsx";
 import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
