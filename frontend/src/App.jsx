@@ -1229,16 +1229,15 @@ function App() {
                                     </p>
 
                                     <h3>
-                                        {loading
-                                            ? "Loading dashboard..."
-                                            : dashboardData
-                                            ? dashboardData.dataset.name
-                                            : "Dashboard"}
+                                        {loading ? "Loading dashboard..." : "Dashboard"}
                                     </h3>
 
                                     <p>
-                                        {error ||
-                                            "Monitor your datasets and explore your data through DataPulse analytics."}
+                                        {dashboardData?.dataset?.name
+                                            ? Number(dashboardData?.summary?.row_count || 0) > 0
+                                                ? `Viewing ${dashboardData.dataset.name}. Explore your data through DataPulse analytics.`
+                                                : `${dashboardData.dataset.name} is ready. Import a CSV or JSON file to start exploring your data.`
+                                            : error || "Monitor your datasets and explore your data through DataPulse analytics."}
                                     </p>
                                 </div>
 
@@ -1252,11 +1251,23 @@ function App() {
                                 </button>
                             </div>
 
-                            {!dashboardData && !loading && (
+                            {(!dashboardData || Number(dashboardData?.summary?.row_count || 0) === 0) && !loading && (
                                 <div className="dashboard-card dashboard-empty-state" style={{ marginBottom: 20 }}>
-                                    <h4 style={{ marginTop: 0 }}>Your workspace is ready</h4>
-                                    <p style={{ color: "#7b8495", fontSize: 13 }}>Create your first dataset, add its columns, then import a CSV or JSON file to populate your dashboard.</p>
-                                    <button type="button" className="primary-button" onClick={openCreateDatasetModal}>Create your first dataset</button>
+                                    <h4 style={{ marginTop: 0 }}>
+                                        {dashboardData ? "Your dataset is ready" : "Your workspace is ready"}
+                                    </h4>
+                                    <p style={{ color: "#7b8495", fontSize: 13 }}>
+                                        {dashboardData
+                                            ? "Your dataset is set up, but it has no records yet. Import a CSV or JSON file to populate your dashboard."
+                                            : "Create your first dataset, add its columns, then import a CSV or JSON file to populate your dashboard."}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className="primary-button"
+                                        onClick={dashboardData ? openImportModal : openCreateDatasetModal}
+                                    >
+                                        {dashboardData ? "Import your first file" : "Create your first dataset"}
+                                    </button>
                                 </div>
                             )}
 
