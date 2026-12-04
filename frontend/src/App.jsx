@@ -42,6 +42,8 @@ import {
 
 import "./App.css";
 import "./product-ui.css";
+import "./product-experience.css";
+import DashboardExperience from "./DashboardExperience.jsx";
 import WorkspacePages from "./WorkspacePages.jsx";
 import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
@@ -287,6 +289,20 @@ function App() {
 
     function navigateTo(page) {
         setActivePage(page);
+    }
+
+    async function handleDashboardDatasetChange(datasetId) {
+        if (!datasetId) return;
+        try {
+            setLoading(true);
+            setError("");
+            const data = await getDatasetDashboard(datasetId);
+            setDashboardData(data);
+        } catch (err) {
+            setError(err.response?.data?.error || "Unable to load the selected dataset.");
+        } finally {
+            setLoading(false);
+        }
     }
 
     // =========================
@@ -1224,490 +1240,24 @@ function App() {
                     ========================= */}
 
                     {activePage === "dashboard" && (
-                        <section className="dashboard-content">
-                            <div className="welcome-section">
-                                <div>
-                                    <p className="eyebrow">
-                                        OVERVIEW
-                                    </p>
-
-                                    <h3>
-                                        {loading ? "Loading dashboard..." : "Dashboard"}
-                                    </h3>
-
-                                    <p>
-                                        {dashboardData?.dataset?.name
-                                            ? Number(dashboardData?.summary?.row_count || 0) > 0
-                                                ? `Viewing ${dashboardData.dataset.name}. Explore your data through DataPulse analytics.`
-                                                : `${dashboardData.dataset.name} is ready. Import a CSV or JSON file to start exploring your data.`
-                                            : error || "Monitor your datasets and explore your data through DataPulse analytics."}
-                                    </p>
-                                </div>
-
-                                <button
-                                    className="primary-button"
-                                    onClick={openImportModal}
-                                >
-                                    <Upload size={18} />
-
-                                    Import Data
-                                </button>
-                            </div>
-
-                            {(!dashboardData || Number(dashboardData?.summary?.row_count || 0) === 0) && !loading && (
-                                <div className="dashboard-card dashboard-empty-state" style={{ marginBottom: 20 }}>
-                                    <h4 style={{ marginTop: 0 }}>
-                                        {dashboardData ? "Your dataset is ready" : "Your workspace is ready"}
-                                    </h4>
-                                    <p style={{ color: "#7b8495", fontSize: 13 }}>
-                                        {dashboardData
-                                            ? "Your dataset is set up, but it has no records yet. Import a CSV or JSON file to populate your dashboard."
-                                            : "Create your first dataset, add its columns, then import a CSV or JSON file to populate your dashboard."}
-                                    </p>
-                                    <button
-                                        type="button"
-                                        className="primary-button"
-                                        onClick={dashboardData ? openImportModal : openCreateDatasetModal}
-                                    >
-                                        {dashboardData ? "Import your first file" : "Create your first dataset"}
-                                    </button>
-                                </div>
-                            )}
-
-                            <div className="stats-grid">
-                                <div className="stat-card">
-                                    <div className="stat-icon">
-                                        <Database size={21} />
-                                    </div>
-
-                                    <div>
-                                        <span className="stat-label">
-                                            Total Records
-                                        </span>
-
-                                        <strong className="stat-value">
-                                            {dashboardData
-                                                ? formatNumber(
-                                                      dashboardData
-                                                          .summary
-                                                          ?.row_count
-                                                  )
-                                                : "..."}
-                                        </strong>
-                                    </div>
-                                </div>
-
-                                <div className="stat-card">
-                                    <div className="stat-icon">
-                                        <BarChart3 size={21} />
-                                    </div>
-
-                                    <div>
-                                        <span className="stat-label">
-                                            Total Sales
-                                        </span>
-
-                                        <strong className="stat-value">
-                                            {formatCurrency(
-                                                salesSummary?.sum
-                                            )}
-                                        </strong>
-                                    </div>
-                                </div>
-
-                                <div className="stat-card">
-                                    <div className="stat-icon">
-                                        <FileSpreadsheet
-                                            size={21}
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <span className="stat-label">
-                                            Average Sales
-                                        </span>
-
-                                        <strong className="stat-value">
-                                            {formatCurrency(
-                                                salesSummary?.average
-                                            )}
-                                        </strong>
-                                    </div>
-                                </div>
-
-                                <div className="stat-card">
-                                    <div className="stat-icon">
-                                        <Users size={21} />
-                                    </div>
-
-                                    <div>
-                                        <span className="stat-label">
-                                            Total Quantity
-                                        </span>
-
-                                        <strong className="stat-value">
-                                            {formatNumber(
-                                                quantitySummary?.sum
-                                            )}
-                                        </strong>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                className="dashboard-grid"
-                                style={{
-                                    marginBottom: "20px"
-                                }}
-                            >
-                                <div className="dashboard-card">
-                                    <div className="card-header">
-                                        <div>
-                                            <p className="card-eyebrow">
-                                                PERFORMANCE
-                                            </p>
-
-                                            <h4>
-                                                Sales Trend
-                                            </h4>
-                                        </div>
-
-                                        <span className="status-badge">
-                                            {
-                                                salesTrend.length
-                                            }{" "}
-                                            Records
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        style={{
-                                            width: "100%",
-                                            height: "300px"
-                                        }}
-                                    >
-                                        <ResponsiveContainer
-                                            width="100%"
-                                            height="100%"
-                                        >
-                                            <LineChart
-                                                data={salesTrend}
-                                                margin={{
-                                                    top: 10,
-                                                    right: 10,
-                                                    left: 0,
-                                                    bottom: 5
-                                                }}
-                                            >
-                                                <CartesianGrid
-                                                    strokeDasharray="3 3"
-                                                    stroke="#edf0f4"
-                                                />
-
-                                                <XAxis
-                                                    dataKey="date"
-                                                    tick={{
-                                                        fontSize: 10,
-                                                        fill: "#8992a3"
-                                                    }}
-                                                    tickFormatter={(
-                                                        value
-                                                    ) =>
-                                                        value?.slice(
-                                                            5
-                                                        )
-                                                    }
-                                                />
-
-                                                <YAxis
-                                                    tick={{
-                                                        fontSize: 10,
-                                                        fill: "#8992a3"
-                                                    }}
-                                                    tickFormatter={(
-                                                        value
-                                                    ) =>
-                                                        `₹${(
-                                                            value /
-                                                            1000
-                                                        ).toFixed(
-                                                            0
-                                                        )}k`
-                                                    }
-                                                />
-
-                                                <Tooltip
-                                                    formatter={(
-                                                        value
-                                                    ) => [
-                                                        formatCurrency(
-                                                            value
-                                                        ),
-                                                        "Sales"
-                                                    ]}
-                                                />
-
-                                                <Line
-                                                    type="monotone"
-                                                    dataKey="sales"
-                                                    stroke="#635bff"
-                                                    strokeWidth={3}
-                                                    dot={{
-                                                        r: 4,
-                                                        fill: "#635bff"
-                                                    }}
-                                                    activeDot={{
-                                                        r: 6
-                                                    }}
-                                                />
-                                            </LineChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-
-                                <div className="dashboard-card">
-                                    <div className="card-header">
-                                        <div>
-                                            <p className="card-eyebrow">
-                                                BREAKDOWN
-                                            </p>
-
-                                            <h4>
-                                                Category Distribution
-                                            </h4>
-                                        </div>
-
-                                        <span className="status-badge">
-                                            {
-                                                categoryDistribution.length
-                                            }{" "}
-                                            Categories
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        style={{
-                                            width: "100%",
-                                            height: "300px"
-                                        }}
-                                    >
-                                        <ResponsiveContainer
-                                            width="100%"
-                                            height="100%"
-                                        >
-                                            <BarChart
-                                                data={
-                                                    categoryDistribution
-                                                }
-                                                margin={{
-                                                    top: 10,
-                                                    right: 10,
-                                                    left: 0,
-                                                    bottom: 5
-                                                }}
-                                            >
-                                                <CartesianGrid
-                                                    strokeDasharray="3 3"
-                                                    stroke="#edf0f4"
-                                                />
-
-                                                <XAxis
-                                                    dataKey="category"
-                                                    tick={{
-                                                        fontSize: 10,
-                                                        fill: "#8992a3"
-                                                    }}
-                                                />
-
-                                                <YAxis
-                                                    allowDecimals={
-                                                        false
-                                                    }
-                                                    tick={{
-                                                        fontSize: 10,
-                                                        fill: "#8992a3"
-                                                    }}
-                                                />
-
-                                                <Tooltip
-                                                    formatter={(
-                                                        value
-                                                    ) => [
-                                                        value,
-                                                        "Records"
-                                                    ]}
-                                                />
-
-                                                <Bar
-                                                    dataKey="records"
-                                                    fill="#635bff"
-                                                    radius={[
-                                                        5,
-                                                        5,
-                                                        0,
-                                                        0
-                                                    ]}
-                                                />
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="dashboard-grid">
-                                <div className="dashboard-card dataset-card">
-                                    <div className="card-header">
-                                        <div>
-                                            <p className="card-eyebrow">
-                                                DATASET
-                                            </p>
-
-                                            <h4>
-                                                {loading
-                                                    ? "Loading..."
-                                                    : dashboardData
-                                                    ? dashboardData
-                                                          .dataset
-                                                          .name
-                                                    : "Dataset"}
-                                            </h4>
-                                        </div>
-
-                                        <span className="status-badge">
-                                            {dashboardData
-                                                ? dashboardData
-                                                      .dataset
-                                                      .status
-                                                : "..."}
-                                        </span>
-                                    </div>
-
-                                    <div className="dataset-details">
-                                        <div>
-                                            <span>
-                                                Records
-                                            </span>
-
-                                            <strong>
-                                                {dashboardData
-                                                    ? dashboardData
-                                                          .summary
-                                                          ?.row_count ??
-                                                      "..."
-                                                    : "..."}
-                                            </strong>
-                                        </div>
-
-                                        <div>
-                                            <span>
-                                                Columns
-                                            </span>
-
-                                            <strong>
-                                                {dashboardData
-                                                    ? dashboardData
-                                                          .columns
-                                                          ?.length ??
-                                                      "..."
-                                                    : "..."}
-                                            </strong>
-                                        </div>
-
-                                        <div>
-                                            <span>
-                                                Source
-                                            </span>
-
-                                            <strong>
-                                                {dashboardData
-                                                    ? dashboardData
-                                                          .dataset
-                                                          .source_type
-                                                          ?.toUpperCase()
-                                                    : "..."}
-                                            </strong>
-                                        </div>
-                                    </div>
-
-                                    <button
-                                        className="secondary-button"
-                                        onClick={() =>
-                                            navigateTo(
-                                                "datasets"
-                                            )
-                                        }
-                                    >
-                                        View Dataset
-                                    </button>
-                                </div>
-
-                                <div className="dashboard-card activity-card">
-                                    <div className="card-header">
-                                        <div>
-                                            <p className="card-eyebrow">
-                                                SYSTEM
-                                            </p>
-
-                                            <h4>
-                                                Data Summary
-                                            </h4>
-                                        </div>
-                                    </div>
-
-                                    <div className="activity-item">
-                                        <div className="activity-dot" />
-
-                                        <div>
-                                            <strong>
-                                                Highest Sale
-                                            </strong>
-
-                                            <span>
-                                                {formatCurrency(
-                                                    salesSummary?.maximum
-                                                )}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="activity-item">
-                                        <div className="activity-dot" />
-
-                                        <div>
-                                            <strong>
-                                                Lowest Sale
-                                            </strong>
-
-                                            <span>
-                                                {formatCurrency(
-                                                    salesSummary?.minimum
-                                                )}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="activity-item">
-                                        <div className="activity-dot" />
-
-                                        <div>
-                                            <strong>
-                                                Quantity Range
-                                            </strong>
-
-                                            <span>
-                                                {formatNumber(
-                                                    quantitySummary?.minimum
-                                                )}{" "}
-                                                –{" "}
-                                                {formatNumber(
-                                                    quantitySummary?.maximum
-                                                )}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
+                        <DashboardExperience
+                            user={user}
+                            dashboardData={dashboardData}
+                            datasets={datasets}
+                            loading={loading}
+                            error={error}
+                            salesSummary={salesSummary}
+                            quantitySummary={quantitySummary}
+                            salesTrend={salesTrend}
+                            categoryDistribution={categoryDistribution}
+                            quantityTrend={quantityTrend}
+                            formatCurrency={formatCurrency}
+                            formatNumber={formatNumber}
+                            onImport={openImportModal}
+                            onCreate={openCreateDatasetModal}
+                            onNavigate={navigateTo}
+                            onSelectDataset={handleDashboardDatasetChange}
+                        />
                     )}
 
                     {/* =========================
