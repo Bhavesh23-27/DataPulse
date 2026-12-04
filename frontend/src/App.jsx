@@ -1265,7 +1265,7 @@ function App() {
                     ========================= */}
 
                     {activePage === "datasets" && (
-                        <section
+                        <section className="dp-legacy-page dp-datasets-page"
                             style={{
                                 padding: "36px",
                                 background: "#f5f7fb",
@@ -1704,7 +1704,7 @@ function App() {
                     ========================= */}
 
                     {activePage === "analytics" && (
-                        <section
+                        <section className="dp-legacy-page dp-analytics-page"
                             style={{
                                 padding: "36px",
                                 background: "#f5f7fb",
