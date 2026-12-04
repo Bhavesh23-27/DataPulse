@@ -119,3 +119,23 @@ body { background: #f5f7fc; color: var(--dp-ink); }
 .dp-table-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;gap:8px;color:#9aa4b6;font-size:11px}.dp-empty-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:3px;border-radius:15px;color:#776bee;background:#f0eeff}.dp-table-empty strong{color:#526079;font-size:12px}.dp-table-empty p{margin:0;color:#9aa4b6;font-size:10px}
 .dp-settings-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:16px}.dp-account-card{display:flex;flex-direction:column;align-items:flex-start;gap:17px;padding:25px}.dp-account-avatar{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;color:#fff;background:linear-gradient(145deg,#887dff,#5c4ce8);box-shadow:0 10px 24px rgba(102,88,237,.22);font-size:23px;font-weight:800}.dp-account-card h2{margin:6px 0 4px;color:#25314b;font-size:19px}.dp-account-card p{margin:0;color:#929db0;font-size:12px}.dp-settings-details{padding:23px}.dp-settings-row{display:flex;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid #f0f2f6;color:#8c97ab;font-size:11px}.dp-settings-row strong{color:#46536c;font-weight:650;text-align:right}.dp-settings-row .capitalize{text-transform:capitalize}.dp-settings-note{display:flex;align-items:center;gap:8px;margin:17px 0 0;color:#8490a6;font-size:10px;line-height:1.6}.dp-rotate{animation:dp-spin .8s linear infinite}
 @media(max-width:850px){.dp-settings-grid{grid-template-columns:1fr}.dp-workspace-stats{grid-template-columns:1fr 1fr}}@media(max-width:560px){.dp-workspace{padding:24px 15px 38px}.dp-workspace-stats{grid-template-columns:1fr;gap:9px}.dp-form-grid{grid-template-columns:1fr}.dp-form-footer{align-items:flex-start;flex-direction:column}.dp-form-footer .dp-button{width:100%}.dp-table-heading{padding:17px}.dp-data-table th,.dp-data-table td{padding:12px}.dp-workspace-heading{align-items:flex-start}.dp-settings-row{align-items:flex-start;flex-direction:column;gap:5px}.dp-settings-row strong{text-align:left}}
+
+/* Legacy dataset and analytics views: bring the existing data workflows into the new system */
+.dp-legacy-page { padding:34px clamp(22px,3vw,46px) 58px!important; background:transparent!important; min-height:calc(100vh - 78px)!important; }
+.dp-legacy-page h3 { color:#202b46!important; font-size:clamp(27px,2.3vw,34px)!important; font-weight:780!important; letter-spacing:-1px!important; }
+.dp-legacy-page p { line-height:1.65; }
+.dp-legacy-page > div:first-child { margin-bottom:25px!important; }
+.dp-legacy-page > div:first-child > div { min-width:0; }
+.dp-legacy-page > div[style*="display: grid"] { gap:15px!important; }
+.dp-legacy-page .dashboard-card { border:1px solid #e7ebf4!important; border-radius:16px!important; box-shadow:0 12px 34px rgba(31,42,78,.055)!important; }
+.dp-legacy-page .dashboard-card h4 { color:#25314b!important; font-weight:750!important; }
+.dp-legacy-page .card-header { margin-bottom:19px!important; }
+.dp-legacy-page input,.dp-legacy-page select,.dp-legacy-page textarea { border-radius:9px!important; border-color:#e1e6ef!important; }
+.dp-legacy-page input:focus,.dp-legacy-page select:focus,.dp-legacy-page textarea:focus { outline:0!important; border-color:#aaa2ff!important; box-shadow:0 0 0 3px rgba(102,88,237,.1)!important; }
+.dp-legacy-page table { border-collapse:separate!important; border-spacing:0!important; overflow:hidden; }
+.dp-legacy-page th { background:#fafbfe!important; color:#8e99ae!important; font-size:10px!important; letter-spacing:.65px; text-transform:uppercase; }
+.dp-legacy-page td,.dp-legacy-page th { border-bottom:1px solid #edf0f5!important; }
+.dp-legacy-page tbody tr:hover { background:#fbfbff!important; }
+.dp-legacy-page .primary-button { border-radius:11px!important; font-weight:700!important; }
+.dp-legacy-page .secondary-button { border-radius:10px!important; }
+@media(max-width:650px){.dp-legacy-page{padding:24px 15px 38px!important}.dp-legacy-page > div:first-child{align-items:flex-start!important;gap:15px!important;flex-wrap:wrap!important}.dp-legacy-page table{min-width:620px}.dp-legacy-page .dashboard-card{padding:17px!important}}
