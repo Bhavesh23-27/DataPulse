@@ -161,7 +161,7 @@ function WorkspacePages({ page, user }) {
     const dangerStyle = { border: "1px solid #fecdd3", borderRadius: 8, background: "#fff5f6", color: "#be123c", padding: "7px 10px", cursor: "pointer" };
 
     return (
-        <section className="dashboard-content" style={{ display: "grid", gap: 18 }}>
+        <section className="dashboard-content workspace-page" style={{ display: "grid", gap: 18 }}>
             <div className="welcome-section">
                 <div>
                     <p className="eyebrow">WORKSPACE</p>
