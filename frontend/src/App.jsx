@@ -13,7 +13,9 @@ import {
     FileUp,
     CheckCircle2,
     AlertCircle,
-    Activity
+    Activity,
+    Moon,
+    Sun
 } from "lucide-react";
 
 import {
@@ -49,6 +51,23 @@ import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
 function App() {
     const [user, setUser] = useState(getStoredUser());
+    const [theme, setTheme] = useState(() => {
+        try {
+            return localStorage.getItem("datapulse-theme") || "light";
+        } catch {
+            return "light";
+        }
+    });
+
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        document.body.dataset.theme = theme;
+        try {
+            localStorage.setItem("datapulse-theme", theme);
+        } catch {
+            // Theme remains usable for this session if storage is unavailable.
+        }
+    }, [theme]);
 
     const [activePage, setActivePage] = useState("dashboard");
     const [columnsDataset, setColumnsDataset] = useState(null);
@@ -1220,6 +1239,16 @@ function App() {
                         </div>
 
                         <div className="topbar-actions">
+                            <button
+                                type="button"
+                                className="dp-theme-toggle"
+                                onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
+                                aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+                                title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+                            >
+                                {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+                                <span>{theme === "light" ? "Dark mode" : "Light mode"}</span>
+                            </button>
                             <button
                                 className="profile-button"
                                 onClick={handleLogout}
