@@ -141,3 +141,23 @@ button:disabled { cursor: not-allowed !important; opacity: .62; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Authentication and responsive analytics refinements */
+.login-screen { background: radial-gradient(ellipse at 50% 0%,rgba(112,99,255,.12),transparent 34rem),linear-gradient(145deg,#f7f8fd,#eef1fa) !important; }
+.login-panel { max-width: 450px !important; padding: 42px !important; border: 1px solid rgba(226,230,242,.95); border-radius: 22px !important; box-shadow: 0 24px 70px rgba(35,43,84,.12) !important; }
+.login-panel h1 { color: #202b46 !important; letter-spacing: -.8px; }
+.login-panel h2 { font-size: 25px; letter-spacing: -.7px; }
+.login-panel form label { color: #394660 !important; font-size: 12px !important; font-weight: 700 !important; }
+.login-panel form input { min-height: 46px; padding: 12px 14px !important; border-color: #e0e5ef !important; border-radius: 10px !important; background: #fcfcff; }
+.login-panel form input:focus { border-color: #8b80ff !important; box-shadow: 0 0 0 3px rgba(102,88,245,.12); }
+.login-panel form button[type="submit"] { min-height: 48px; border: 0 !important; border-radius: 11px !important; background: linear-gradient(135deg,#786bff,#5b4ce9) !important; box-shadow: 0 8px 18px rgba(102,88,245,.22); font-weight: 700 !important; }
+.login-panel form button[type="submit"]:hover { transform: translateY(-1px); box-shadow: 0 11px 23px rgba(102,88,245,.28); }
+@media (max-width: 760px) {
+  .main-content > section[style*="padding: 36px"] > div[style*="repeat(4"] { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .main-content > section[style*="padding: 36px"] > div[style*="repeat(2"] { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 480px) {
+  .login-screen { padding: 16px !important; }
+  .login-panel { padding: 28px 22px !important; border-radius: 18px !important; }
+  .main-content > section[style*="padding: 36px"] > div[style*="repeat(4"] { grid-template-columns: 1fr !important; }
+}
