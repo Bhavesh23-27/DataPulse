@@ -41,6 +41,7 @@ import {
 } from "./api";
 
 import "./App.css";
+import "./product-ui.css";
 import WorkspacePages from "./WorkspacePages.jsx";
 import DatasetColumnsManager from "./DatasetColumnsManager.jsx";
 
@@ -783,6 +784,7 @@ function App() {
     if (!user) {
         return (
             <div
+                className="login-screen"
                 style={{
                     minHeight: "100vh",
                     display: "flex",
@@ -793,6 +795,7 @@ function App() {
                 }}
             >
                 <div
+                    className="login-panel"
                     style={{
                         width: "100%",
                         maxWidth: "420px",
