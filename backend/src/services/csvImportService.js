@@ -2,13 +2,25 @@ const { parse } = require("csv-parse/sync");
 const pool = require("../db");
 
 function parseCsv(csvText) {
-    const records = parse(csvText, {
+    const records = parse(String(csvText || ""), {
         columns: true,
         skip_empty_lines: true,
-        trim: true
+        trim: true,
+        bom: true
     });
 
     return records;
+}
+
+async function getOwnedDataset(datasetId, organizationId) {
+    const result = await pool.query(
+        `SELECT id, name, source_type, status
+         FROM datasets
+         WHERE id = $1
+           AND organization_id = $2`,
+        [datasetId, organizationId]
+    );
+    return result.rows[0] || null;
 }
 
 async function getDatasetColumns(datasetId, organizationId) {
@@ -39,7 +51,8 @@ function convertValue(value, dataType) {
             return String(value);
 
         case "number": {
-            const numberValue = Number(value);
+            const raw = typeof value === "string" ? value.trim() : value;
+            const numberValue = Number(raw);
 
             if (!Number.isFinite(numberValue)) {
                 throw new Error(`Invalid number value: ${value}`);
@@ -49,7 +62,7 @@ function convertValue(value, dataType) {
         }
 
         case "boolean": {
-            const normalizedValue = String(value).toLowerCase();
+            const normalizedValue = String(value).trim().toLowerCase();
 
             if (normalizedValue === "true") {
                 return true;
@@ -63,23 +76,24 @@ function convertValue(value, dataType) {
         }
 
         case "date": {
+            const normalizedDate = String(value).trim();
             const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-            if (!datePattern.test(value)) {
+            if (!datePattern.test(normalizedDate)) {
+                throw new Error(`Invalid date value: ${value} (expected YYYY-MM-DD)`);
+            }
+
+            const date = new Date(`${normalizedDate}T00:00:00Z`);
+
+            if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== normalizedDate) {
                 throw new Error(`Invalid date value: ${value}`);
             }
 
-            const date = new Date(`${value}T00:00:00Z`);
-
-            if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-                throw new Error(`Invalid date value: ${value}`);
-            }
-
-            return value;
+            return normalizedDate;
         }
 
         case "datetime": {
-            const date = new Date(value);
+            const date = new Date(String(value).trim());
 
             if (Number.isNaN(date.getTime())) {
                 throw new Error(`Invalid datetime value: ${value}`);
@@ -188,16 +202,84 @@ async function validateCsvForDataset(
     );
 }
 
+function canonicalRowKey(row) {
+    const keys = Object.keys(row || {}).sort();
+    const sorted = {};
+    for (const key of keys) {
+        sorted[key] = row[key];
+    }
+    return JSON.stringify(sorted);
+}
+
+async function analyzeDuplicates(datasetId, transformedRows) {
+    if (!transformedRows.length) {
+        return { uniqueRows: [], duplicateCount: 0, intraFileDuplicates: 0, existingDuplicates: 0 };
+    }
+    const existingResult = await pool.query(
+        "SELECT data FROM dataset_records WHERE dataset_id = $1",
+        [datasetId]
+    );
+    const existingKeys = new Set(existingResult.rows.map((r) => canonicalRowKey(r.data)));
+    const seenKeys = new Set();
+    const uniqueRows = [];
+    let existingDuplicates = 0;
+    let intraFileDuplicates = 0;
+
+    for (const row of transformedRows) {
+        const key = canonicalRowKey(row);
+        if (existingKeys.has(key)) {
+            existingDuplicates++;
+            continue;
+        }
+        if (seenKeys.has(key)) {
+            intraFileDuplicates++;
+            continue;
+        }
+        seenKeys.add(key);
+        uniqueRows.push(row);
+    }
+
+    return {
+        uniqueRows,
+        duplicateCount: existingDuplicates + intraFileDuplicates,
+        existingDuplicates,
+        intraFileDuplicates
+    };
+}
+
 async function insertRecords(
     datasetId,
-    transformedRows
+    transformedRows,
+    options = {}
 ) {
+    const { skipDuplicates = false, returnDetails = false } = options;
     const client = await pool.connect();
 
     try {
         await client.query("BEGIN");
         // Serialize imports per dataset so concurrent uploads cannot reuse row numbers.
         await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [datasetId]);
+
+        let rowsToInsert = transformedRows;
+        let skippedDuplicates = 0;
+
+        if (skipDuplicates) {
+            const existingDataResult = await client.query(
+                "SELECT data FROM dataset_records WHERE dataset_id = $1",
+                [datasetId]
+            );
+            const seenKeys = new Set(existingDataResult.rows.map((r) => canonicalRowKey(r.data)));
+            rowsToInsert = [];
+            for (const row of transformedRows) {
+                const key = canonicalRowKey(row);
+                if (seenKeys.has(key)) {
+                    skippedDuplicates++;
+                    continue;
+                }
+                seenKeys.add(key);
+                rowsToInsert.push(row);
+            }
+        }
 
         const existingRecordsResult = await client.query(
             `SELECT COALESCE(MAX(row_number), 0) AS max_row_number
@@ -211,7 +293,7 @@ async function insertRecords(
 
         const insertedRecords = [];
 
-        for (const row of transformedRows) {
+        for (const row of rowsToInsert) {
             const result = await client.query(
                 `INSERT INTO dataset_records
                 (dataset_id, data, row_number)
@@ -229,9 +311,14 @@ async function insertRecords(
             nextRowNumber++;
         }
 
-        await client.query("UPDATE datasets SET status = 'ready' WHERE id = $1", [datasetId]);
+        if (insertedRecords.length > 0) {
+            await client.query("UPDATE datasets SET status = 'ready' WHERE id = $1", [datasetId]);
+        }
         await client.query("COMMIT");
 
+        if (returnDetails) {
+            return { insertedRecords, skippedDuplicates };
+        }
         return insertedRecords;
     } catch (error) {
         await client.query("ROLLBACK");
@@ -242,7 +329,8 @@ async function insertRecords(
 }
 
 function parseJson(jsonText) {
-    const data = JSON.parse(jsonText);
+    const cleanText = String(jsonText || "").replace(/^\uFEFF/, "").trim();
+    const data = JSON.parse(cleanText);
 
     if (!Array.isArray(data)) {
         throw new Error("JSON data must be an array of objects");
@@ -264,9 +352,12 @@ function parseJson(jsonText) {
 module.exports = {
     parseCsv,
     parseJson,
+    getOwnedDataset,
     getDatasetColumns,
     convertValue,
     validateAndTransformRows,
     validateCsvForDataset,
+    analyzeDuplicates,
+    canonicalRowKey,
     insertRecords
 };

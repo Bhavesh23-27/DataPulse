@@ -1,13 +1,290 @@
 const pool = require("../db");
 
+function normalizeDateKey(rawValue) {
+    if (rawValue === null || rawValue === undefined) return null;
+    const str = String(rawValue).trim();
+    if (!str) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        return str.slice(0, 10);
+    }
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toISOString().slice(0, 10);
+}
+
+function computeSummary(datasetId, datasetName, columns, records) {
+    const summary = {
+        dataset_id: datasetId,
+        dataset_name: datasetName,
+        row_count: records.length,
+        columns: {},
+        date_ranges: {}
+    };
+
+    for (const column of columns) {
+        if (column.data_type === "number") {
+            const values = records
+                .map((record) => record.data?.[column.name])
+                .filter(
+                    (value) =>
+                        value !== null &&
+                        value !== undefined &&
+                        value !== "" &&
+                        Number.isFinite(Number(value))
+                )
+                .map(Number);
+
+            if (values.length === 0) {
+                summary.columns[column.name] = {
+                    count: 0,
+                    sum: 0,
+                    average: 0,
+                    minimum: null,
+                    maximum: null
+                };
+                continue;
+            }
+
+            const sum = values.reduce((total, value) => total + value, 0);
+            summary.columns[column.name] = {
+                count: values.length,
+                sum,
+                average: sum / values.length,
+                minimum: Math.min(...values),
+                maximum: Math.max(...values)
+            };
+        } else if (column.data_type === "date" || column.data_type === "datetime") {
+            const dates = records
+                .map((record) => normalizeDateKey(record.data?.[column.name]))
+                .filter(Boolean)
+                .sort();
+            summary.date_ranges[column.name] = {
+                count: dates.length,
+                min_date: dates.length ? dates[0] : null,
+                max_date: dates.length ? dates[dates.length - 1] : null
+            };
+        }
+    }
+
+    return summary;
+}
+
+function computeDistributions(columns, records) {
+    const distributions = {};
+
+    for (const column of columns) {
+        if (column.data_type !== "text" && column.data_type !== "boolean") {
+            continue;
+        }
+
+        const counts = {};
+        let total = 0;
+
+        for (const record of records) {
+            const value = record.data?.[column.name];
+            if (value === null || value === undefined || value === "") {
+                continue;
+            }
+            const key = String(value);
+            counts[key] = (counts[key] || 0) + 1;
+            total++;
+        }
+
+        const values = Object.entries(counts)
+            .map(([value, count]) => ({
+                value,
+                count,
+                percentage: total === 0 ? 0 : (count / total) * 100
+            }))
+            .sort((a, b) => b.count - a.count);
+
+        distributions[column.name] = {
+            total,
+            distinct_count: values.length,
+            values
+        };
+    }
+
+    return distributions;
+}
+
+function computeTrendSeries(records, dateColumnName, valueColumnName) {
+    const dailyBuckets = new Map();
+    const monthlyBuckets = new Map();
+
+    for (const record of records) {
+        const dateKey = normalizeDateKey(record.data?.[dateColumnName]);
+        const rawValue = record.data?.[valueColumnName];
+
+        if (
+            !dateKey ||
+            rawValue === null ||
+            rawValue === undefined ||
+            rawValue === "" ||
+            !Number.isFinite(Number(rawValue))
+        ) {
+            continue;
+        }
+
+        const numericValue = Number(rawValue);
+        const dayEntry = dailyBuckets.get(dateKey) || { date: dateKey, value: 0, count: 0 };
+        dayEntry.value += numericValue;
+        dayEntry.count += 1;
+        dailyBuckets.set(dateKey, dayEntry);
+
+        const monthKey = dateKey.slice(0, 7);
+        const monthEntry = monthlyBuckets.get(monthKey) || { month: monthKey, date: monthKey, value: 0, count: 0 };
+        monthEntry.value += numericValue;
+        monthEntry.count += 1;
+        monthlyBuckets.set(monthKey, monthEntry);
+    }
+
+    const trend = Array.from(dailyBuckets.values())
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((entry) => ({
+            date: entry.date,
+            value: entry.value,
+            average: entry.count ? entry.value / entry.count : 0,
+            count: entry.count
+        }));
+
+    const monthly_trend = Array.from(monthlyBuckets.values())
+        .sort((a, b) => a.month.localeCompare(b.month))
+        .map((entry) => ({
+            month: entry.month,
+            date: entry.month,
+            value: entry.value,
+            average: entry.count ? entry.value / entry.count : 0,
+            count: entry.count
+        }));
+
+    return { trend, monthly_trend };
+}
+
+function computeBreakdowns(columns, records, limit = 25) {
+    const categoricalColumns = columns.filter(
+        (column) => column.data_type === "text" || column.data_type === "boolean"
+    );
+    const numericColumns = columns.filter(
+        (column) => column.data_type === "number"
+    );
+
+    const breakdowns = {};
+
+    for (const dimCol of categoricalColumns) {
+        breakdowns[dimCol.name] = {};
+
+        for (const numCol of numericColumns) {
+            const groups = new Map();
+            let grandTotal = 0;
+
+            for (const record of records) {
+                const rawDim = record.data?.[dimCol.name];
+                const rawVal = record.data?.[numCol.name];
+
+                if (
+                    rawDim === null ||
+                    rawDim === undefined ||
+                    rawDim === "" ||
+                    rawVal === null ||
+                    rawVal === undefined ||
+                    rawVal === "" ||
+                    !Number.isFinite(Number(rawVal))
+                ) {
+                    continue;
+                }
+
+                const dimKey = String(rawDim);
+                const val = Number(rawVal);
+                grandTotal += val;
+
+                const bucket = groups.get(dimKey) || {
+                    dimension: dimKey,
+                    sum: 0,
+                    count: 0,
+                    minimum: val,
+                    maximum: val
+                };
+                bucket.sum += val;
+                bucket.count += 1;
+                if (val < bucket.minimum) bucket.minimum = val;
+                if (val > bucket.maximum) bucket.maximum = val;
+                groups.set(dimKey, bucket);
+            }
+
+            const allItems = Array.from(groups.values())
+                .map((bucket) => ({
+                    dimension: bucket.dimension,
+                    sum: bucket.sum,
+                    average: bucket.count ? bucket.sum / bucket.count : 0,
+                    count: bucket.count,
+                    minimum: bucket.minimum,
+                    maximum: bucket.maximum,
+                    share: grandTotal !== 0 ? (bucket.sum / grandTotal) * 100 : 0
+                }))
+                .sort((a, b) => b.sum - a.sum);
+
+            breakdowns[dimCol.name][numCol.name] = {
+                dimension_column: dimCol.name,
+                value_column: numCol.name,
+                distinct_count: allItems.length,
+                total_sum: grandTotal,
+                items: allItems.slice(0, limit)
+            };
+        }
+    }
+
+    return breakdowns;
+}
+
+function buildDashboardPayload(dataset, columns, records) {
+    const summary = computeSummary(dataset.id, dataset.name, columns, records);
+    const distributions = computeDistributions(columns, records);
+    const breakdowns = computeBreakdowns(columns, records);
+
+    const dateColumns = columns.filter(
+        (column) => column.data_type === "date" || column.data_type === "datetime"
+    );
+    const numberColumns = columns.filter(
+        (column) => column.data_type === "number"
+    );
+
+    const trends = {};
+
+    for (const dateColumn of dateColumns) {
+        for (const numberColumn of numberColumns) {
+            const { trend, monthly_trend } = computeTrendSeries(
+                records,
+                dateColumn.name,
+                numberColumn.name
+            );
+
+            trends[`${dateColumn.name}:${numberColumn.name}`] = {
+                date_column: dateColumn.name,
+                value_column: numberColumn.name,
+                total: trend.length,
+                trend,
+                monthly_trend
+            };
+        }
+    }
+
+    return {
+        dataset,
+        columns,
+        summary,
+        distributions,
+        trends,
+        breakdowns
+    };
+}
+
 async function getDatasetSummary(datasetId, organizationId) {
     const datasetResult = await pool.query(
-        `
-        SELECT id, name
-        FROM datasets
-        WHERE id = $1
-          AND organization_id = $2
-        `,
+        `SELECT id, name
+         FROM datasets
+         WHERE id = $1
+           AND organization_id = $2`,
         [datasetId, organizationId]
     );
 
@@ -16,89 +293,35 @@ async function getDatasetSummary(datasetId, organizationId) {
     }
 
     const columnsResult = await pool.query(
-        `
-        SELECT name, data_type
-        FROM dataset_columns
-        WHERE dataset_id = $1
-        ORDER BY position
-        `,
+        `SELECT name, data_type
+         FROM dataset_columns
+         WHERE dataset_id = $1
+         ORDER BY position`,
         [datasetId]
     );
 
     const recordsResult = await pool.query(
-        `
-        SELECT data
-        FROM dataset_records
-        WHERE dataset_id = $1
-        ORDER BY row_number
-        `,
+        `SELECT data
+         FROM dataset_records
+         WHERE dataset_id = $1
+         ORDER BY row_number`,
         [datasetId]
     );
 
-    const summary = {
-        dataset_id: datasetId,
-        dataset_name: datasetResult.rows[0].name,
-        row_count: recordsResult.rows.length,
-        columns: {}
-    };
-
-    for (const column of columnsResult.rows) {
-        if (column.data_type !== "number") {
-            continue;
-        }
-
-        const values = recordsResult.rows
-            .map((record) => record.data[column.name])
-            .filter(
-                (value) =>
-                    value !== null &&
-                    value !== undefined &&
-                    value !== "" &&
-                    !Number.isNaN(Number(value))
-            )
-            .map(Number);
-
-        if (values.length === 0) {
-            summary.columns[column.name] = {
-                count: 0,
-                sum: 0,
-                average: 0,
-                minimum: null,
-                maximum: null
-            };
-
-            continue;
-        }
-
-        const sum = values.reduce(
-            (total, value) => total + value,
-            0
-        );
-
-        summary.columns[column.name] = {
-            count: values.length,
-            sum,
-            average: sum / values.length,
-            minimum: Math.min(...values),
-            maximum: Math.max(...values)
-        };
-    }
-
-    return summary;
+    return computeSummary(
+        datasetId,
+        datasetResult.rows[0].name,
+        columnsResult.rows,
+        recordsResult.rows
+    );
 }
 
-async function getColumnDistribution(
-    datasetId,
-    organizationId,
-    columnName
-) {
+async function getColumnDistribution(datasetId, organizationId, columnName) {
     const datasetResult = await pool.query(
-        `
-        SELECT id
-        FROM datasets
-        WHERE id = $1
-          AND organization_id = $2
-        `,
+        `SELECT id
+         FROM datasets
+         WHERE id = $1
+           AND organization_id = $2`,
         [datasetId, organizationId]
     );
 
@@ -107,12 +330,10 @@ async function getColumnDistribution(
     }
 
     const columnResult = await pool.query(
-        `
-        SELECT name, data_type
-        FROM dataset_columns
-        WHERE dataset_id = $1
-          AND name = $2
-        `,
+        `SELECT name, data_type
+         FROM dataset_columns
+         WHERE dataset_id = $1
+           AND name = $2`,
         [datasetId, columnName]
     );
 
@@ -130,50 +351,20 @@ async function getColumnDistribution(
     }
 
     const recordsResult = await pool.query(
-        `
-        SELECT data
-        FROM dataset_records
-        WHERE dataset_id = $1
-        ORDER BY row_number
-        `,
+        `SELECT data
+         FROM dataset_records
+         WHERE dataset_id = $1
+         ORDER BY row_number`,
         [datasetId]
     );
 
-    const counts = {};
-    let total = 0;
-
-    for (const record of recordsResult.rows) {
-        const value = record.data[columnName];
-
-        if (
-            value === null ||
-            value === undefined ||
-            value === ""
-        ) {
-            continue;
-        }
-
-        const key = String(value);
-
-        counts[key] = (counts[key] || 0) + 1;
-        total++;
-    }
-
-    const distribution = Object.entries(counts)
-        .map(([value, count]) => ({
-            value,
-            count,
-            percentage: total === 0
-                ? 0
-                : (count / total) * 100
-        }))
-        .sort((a, b) => b.count - a.count);
+    const dist = computeDistributions(columnResult.rows, recordsResult.rows)[columnName];
 
     return {
         dataset_id: datasetId,
         column: columnName,
-        total,
-        distribution
+        total: dist.total,
+        distribution: dist.values
     };
 }
 
@@ -181,15 +372,14 @@ async function getColumnTrend(
     datasetId,
     organizationId,
     dateColumnName,
-    valueColumnName
+    valueColumnName,
+    granularity = "day"
 ) {
     const datasetResult = await pool.query(
-        `
-        SELECT id
-        FROM datasets
-        WHERE id = $1
-          AND organization_id = $2
-        `,
+        `SELECT id
+         FROM datasets
+         WHERE id = $1
+           AND organization_id = $2`,
         [datasetId, organizationId]
     );
 
@@ -198,12 +388,10 @@ async function getColumnTrend(
     }
 
     const columnsResult = await pool.query(
-        `
-        SELECT name, data_type
-        FROM dataset_columns
-        WHERE dataset_id = $1
-          AND name IN ($2, $3)
-        `,
+        `SELECT name, data_type
+         FROM dataset_columns
+         WHERE dataset_id = $1
+           AND name IN ($2, $3)`,
         [datasetId, dateColumnName, valueColumnName]
     );
 
@@ -239,60 +427,38 @@ async function getColumnTrend(
     }
 
     const recordsResult = await pool.query(
-        `
-        SELECT data
-        FROM dataset_records
-        WHERE dataset_id = $1
-        ORDER BY row_number
-        `,
+        `SELECT data
+         FROM dataset_records
+         WHERE dataset_id = $1
+         ORDER BY row_number`,
         [datasetId]
     );
 
-    const trend = [];
-
-    for (const record of recordsResult.rows) {
-        const dateValue = record.data[dateColumnName];
-        const value = record.data[valueColumnName];
-
-        if (
-            dateValue === null ||
-            dateValue === undefined ||
-            dateValue === "" ||
-            value === null ||
-            value === undefined ||
-            value === "" ||
-            Number.isNaN(Number(value))
-        ) {
-            continue;
-        }
-
-        trend.push({
-            date: String(dateValue),
-            value: Number(value)
-        });
-    }
-
-    trend.sort(
-        (a, b) => new Date(a.date) - new Date(b.date)
+    const { trend, monthly_trend } = computeTrendSeries(
+        recordsResult.rows,
+        dateColumnName,
+        valueColumnName
     );
+
+    const selectedSeries = granularity === "month" ? monthly_trend : trend;
 
     return {
         dataset_id: datasetId,
         date_column: dateColumnName,
         value_column: valueColumnName,
-        total: trend.length,
-        trend
+        granularity,
+        total: selectedSeries.length,
+        trend: selectedSeries,
+        monthly_trend
     };
 }
 
 async function getDashboardData(datasetId, organizationId) {
     const datasetResult = await pool.query(
-        `
-        SELECT id, name, description, source_type, status, created_at
-        FROM datasets
-        WHERE id = $1
-          AND organization_id = $2
-        `,
+        `SELECT id, name, description, source_type, status, created_at
+         FROM datasets
+         WHERE id = $1
+           AND organization_id = $2`,
         [datasetId, organizationId]
     );
 
@@ -301,138 +467,37 @@ async function getDashboardData(datasetId, organizationId) {
     }
 
     const columnsResult = await pool.query(
-        `
-        SELECT name, data_type, position, nullable
-        FROM dataset_columns
-        WHERE dataset_id = $1
-        ORDER BY position
-        `,
+        `SELECT name, data_type, position, nullable
+         FROM dataset_columns
+         WHERE dataset_id = $1
+         ORDER BY position`,
         [datasetId]
-    );
-
-    const summary = await getDatasetSummary(
-        datasetId,
-        organizationId
     );
 
     const recordsResult = await pool.query(
-        `
-        SELECT data
-        FROM dataset_records
-        WHERE dataset_id = $1
-        ORDER BY row_number
-        `,
+        `SELECT data
+         FROM dataset_records
+         WHERE dataset_id = $1
+         ORDER BY row_number`,
         [datasetId]
     );
 
-    const distributions = {};
-
-    for (const column of columnsResult.rows) {
-        if (
-            column.data_type !== "text" &&
-            column.data_type !== "boolean"
-        ) {
-            continue;
-        }
-
-        const counts = {};
-        let total = 0;
-
-        for (const record of recordsResult.rows) {
-            const value = record.data[column.name];
-
-            if (
-                value === null ||
-                value === undefined ||
-                value === ""
-            ) {
-                continue;
-            }
-
-            const key = String(value);
-
-            counts[key] = (counts[key] || 0) + 1;
-            total++;
-        }
-
-        distributions[column.name] = {
-            total,
-            values: Object.entries(counts)
-                .map(([value, count]) => ({
-                    value,
-                    count,
-                    percentage: total === 0
-                        ? 0
-                        : (count / total) * 100
-                }))
-                .sort((a, b) => b.count - a.count)
-        };
-    }
-
-    const dateColumns = columnsResult.rows.filter(
-        (column) =>
-            column.data_type === "date" ||
-            column.data_type === "datetime"
+    return buildDashboardPayload(
+        datasetResult.rows[0],
+        columnsResult.rows,
+        recordsResult.rows
     );
-
-    const numberColumns = columnsResult.rows.filter(
-        (column) => column.data_type === "number"
-    );
-
-    const trends = {};
-
-    for (const dateColumn of dateColumns) {
-        for (const numberColumn of numberColumns) {
-            const trend = [];
-
-            for (const record of recordsResult.rows) {
-                const dateValue = record.data[dateColumn.name];
-                const value = record.data[numberColumn.name];
-
-                if (
-                    dateValue === null ||
-                    dateValue === undefined ||
-                    dateValue === "" ||
-                    value === null ||
-                    value === undefined ||
-                    value === "" ||
-                    Number.isNaN(Number(value))
-                ) {
-                    continue;
-                }
-
-                trend.push({
-                    date: String(dateValue),
-                    value: Number(value)
-                });
-            }
-
-            trend.sort(
-                (a, b) =>
-                    new Date(a.date) - new Date(b.date)
-            );
-
-            trends[`${dateColumn.name}:${numberColumn.name}`] = {
-                date_column: dateColumn.name,
-                value_column: numberColumn.name,
-                total: trend.length,
-                trend
-            };
-        }
-    }
-
-    return {
-        dataset: datasetResult.rows[0],
-        columns: columnsResult.rows,
-        summary,
-        distributions,
-        trends
-    };
 }
 
 module.exports = {
     getDatasetSummary,
     getColumnDistribution,
     getColumnTrend,
-    getDashboardData
+    getDashboardData,
+    normalizeDateKey,
+    computeSummary,
+    computeDistributions,
+    computeTrendSeries,
+    computeBreakdowns,
+    buildDashboardPayload
 };

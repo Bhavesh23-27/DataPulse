@@ -1,5 +1,11 @@
 const pool = require("../db");
 
+function parsePositiveId(rawId) {
+    if (typeof rawId === "number" && Number.isInteger(rawId) && rawId > 0) return String(rawId);
+    if (typeof rawId === "string" && /^\d+$/.test(rawId) && Number(rawId) > 0) return rawId;
+    return null;
+}
+
 async function createDataset(req, res) {
     try {
         const { name, description, source_type } = req.body;
@@ -29,9 +35,16 @@ async function createDataset(req, res) {
             ]
         );
 
+        req.auditEntityId = result.rows[0].id;
+        req.auditDetails = { name: trimmedName, source_type };
+
         res.status(201).json({
             message: "Dataset created successfully",
-            dataset: result.rows[0]
+            dataset: {
+                ...result.rows[0],
+                record_count: 0,
+                column_count: 0
+            }
         });
     } catch (error) {
         console.error("Failed to create dataset:", error.message);
@@ -47,11 +60,23 @@ async function getDatasets(req, res) {
         const organizationId = req.user.organizationId;
 
         const result = await pool.query(
-            `SELECT id, organization_id, created_by, name,
-                    description, source_type, status, created_at
-             FROM datasets
-             WHERE organization_id = $1
-             ORDER BY id`,
+            `SELECT d.id, d.organization_id, d.created_by, d.name,
+                    d.description, d.source_type, d.status, d.created_at,
+                    COALESCE(r.record_count, 0)::int AS record_count,
+                    COALESCE(c.column_count, 0)::int AS column_count
+             FROM datasets d
+             LEFT JOIN (
+                 SELECT dataset_id, COUNT(*) AS record_count
+                 FROM dataset_records
+                 GROUP BY dataset_id
+             ) r ON r.dataset_id = d.id
+             LEFT JOIN (
+                 SELECT dataset_id, COUNT(*) AS column_count
+                 FROM dataset_columns
+                 GROUP BY dataset_id
+             ) c ON c.dataset_id = d.id
+             WHERE d.organization_id = $1
+             ORDER BY d.id`,
             [organizationId]
         );
 
@@ -67,15 +92,20 @@ async function getDatasets(req, res) {
 
 async function getDatasetById(req, res) {
     try {
-        const datasetId = req.params.id;
+        const datasetId = parsePositiveId(req.params.id);
+        if (!datasetId) {
+            return res.status(400).json({ error: "Invalid dataset ID" });
+        }
         const organizationId = req.user.organizationId;
 
         const result = await pool.query(
-            `SELECT id, organization_id, created_by, name,
-                    description, source_type, status, created_at
-             FROM datasets
-             WHERE id = $1
-               AND organization_id = $2`,
+            `SELECT d.id, d.organization_id, d.created_by, d.name,
+                    d.description, d.source_type, d.status, d.created_at,
+                    (SELECT COUNT(*) FROM dataset_records WHERE dataset_id = d.id)::int AS record_count,
+                    (SELECT COUNT(*) FROM dataset_columns WHERE dataset_id = d.id)::int AS column_count
+             FROM datasets d
+             WHERE d.id = $1
+               AND d.organization_id = $2`,
             [datasetId, organizationId]
         );
 

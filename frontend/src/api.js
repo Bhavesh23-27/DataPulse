@@ -34,6 +34,27 @@ export async function login(email, password) {
     return data;
 }
 
+export async function registerUser(payload) {
+    const response = await api.post("/auth/register", payload);
+    const data = response.data;
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+    return data;
+}
+
+export async function getAuthProviders() {
+    const response = await api.get("/auth/providers");
+    return response.data;
+}
+
+export async function loginWithGoogle(credential) {
+    const response = await api.post("/auth/google", { credential });
+    const data = response.data;
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+    return data;
+}
+
 export async function getCurrentUser() {
     const response = await api.get("/auth/me");
     return response.data;
@@ -88,10 +109,64 @@ export async function getDatasetRecords(datasetId) {
     const response = await api.get(`/datasets/${datasetId}/records`);
     return response.data;
 }
-export async function importDatasetFile(datasetId, file) {
+export async function createDatasetRecord(datasetId, payload) {
+    const response = await api.post(`/datasets/${datasetId}/records`, payload);
+    return response.data;
+}
+export async function updateDatasetRecord(datasetId, recordId, payload) {
+    const response = await api.put(`/datasets/${datasetId}/records/${recordId}`, payload);
+    return response.data;
+}
+export async function deleteDatasetRecord(datasetId, recordId) {
+    const response = await api.delete(`/datasets/${datasetId}/records/${recordId}`);
+    return response.data;
+}
+export async function getDatasetColumns(datasetId) {
+    const response = await api.get(`/datasets/${datasetId}/columns`);
+    return response.data;
+}
+export async function createDatasetColumn(datasetId, payload) {
+    const response = await api.post(`/datasets/${datasetId}/columns`, payload);
+    return response.data;
+}
+export async function updateDatasetColumn(datasetId, columnId, payload) {
+    const response = await api.put(`/datasets/${datasetId}/columns/${columnId}`, payload);
+    return response.data;
+}
+export async function previewImportFile(datasetId, file) {
     const formData = new FormData();
     formData.append("file", file);
+    const response = await api.post(`/datasets/${datasetId}/import/preview`, formData);
+    return response.data;
+}
+export async function importDatasetFile(datasetId, file, options = {}) {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (options.skipDuplicates) {
+        formData.append("skip_duplicates", "true");
+    }
     const response = await api.post(`/datasets/${datasetId}/import`, formData);
+    return response.data;
+}
+
+export async function getAiStatus() {
+    const response = await api.get("/ai/status");
+    return response.data;
+}
+export async function getDatasetProfile(datasetId) {
+    const response = await api.get(`/datasets/${datasetId}/profile`);
+    return response.data;
+}
+export async function getDatasetInsights(datasetId) {
+    const response = await api.get(`/datasets/${datasetId}/insights`);
+    return response.data;
+}
+export async function askDatasetAi(datasetId, question) {
+    const response = await api.post(`/datasets/${datasetId}/ask`, { question });
+    return response.data;
+}
+export async function getAiExecutiveReport(datasetId) {
+    const response = await api.get(`/datasets/${datasetId}/ai-report`);
     return response.data;
 }
 

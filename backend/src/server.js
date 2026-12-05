@@ -11,6 +11,9 @@ const datasetColumnRoutes = require("./routes/datasetColumnRoutes");
 const datasetRecordRoutes = require("./routes/datasetRecordRoutes");
 const importRoutes = require("./routes/importRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
+const aiRoutes = require("./routes/aiRoutes");
+const { getAiStatus } = require("./controllers/aiController");
+const { authenticateToken } = require("./middleware/authMiddleware");
 const workspaceRoutes = require("./routes/workspaceRoutes");
 
 const app = express();
@@ -44,6 +47,8 @@ app.use("/api/datasets", datasetColumnRoutes);
 app.use("/api/datasets", datasetRecordRoutes);
 app.use("/api/datasets", importRoutes);
 app.use("/api/datasets", analyticsRoutes);
+app.get("/api/ai/status", authenticateToken, getAiStatus);
+app.use("/api/datasets", aiRoutes);
 app.use("/api/workspace", workspaceRoutes);
 
 app.use((err, req, res, next) => {

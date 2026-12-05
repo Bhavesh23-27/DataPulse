@@ -79,13 +79,15 @@ async function getTrend(req, res) {
         const datasetId = req.params.id;
         const dateColumnName = req.params.dateColumn;
         const valueColumnName = req.params.valueColumn;
+        const granularity = req.query.granularity === "month" ? "month" : "day";
         const organizationId = req.user.organizationId;
 
         const trend = await getColumnTrend(
             datasetId,
             organizationId,
             dateColumnName,
-            valueColumnName
+            valueColumnName,
+            granularity
         );
 
         return res.status(200).json(trend);
